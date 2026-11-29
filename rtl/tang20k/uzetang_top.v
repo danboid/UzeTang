@@ -192,6 +192,7 @@ module uzetang_top (
     wire       tmds_clock;
     wire       led_sd, led_ram, vlocked, waiting;
     wire       sd_cs_n;
+    wire       sd_miso;
 
     uzebox_system #(
         .SPIRAM_BITS(23),         // 8 MB (the whole SDRAM)
@@ -202,7 +203,7 @@ module uzetang_top (
         .ld_we(1'b0), .ld_addr(15'd0), .ld_data(16'd0),
         .pad1_buttons(p1_btn), .pad1_connected(p1_conn),
         .pad2_buttons(p2_btn), .pad2_connected(p2_conn),
-        .sd_sck(sd_clk), .sd_mosi(sd_cmd), .sd_cs_n(sd_cs_n), .sd_miso(sd_dat0 & bsd_dat0),
+        .sd_sck(sd_clk), .sd_mosi(sd_cmd), .sd_cs_n(sd_cs_n), .sd_miso(sd_miso),
         .sdram_cke(O_sdram_cke), .sdram_cs_n(O_sdram_cs_n), .sdram_ras_n(O_sdram_ras_n),
         .sdram_cas_n(O_sdram_cas_n), .sdram_we_n(O_sdram_wen_n), .sdram_addr(O_sdram_addr),
         .sdram_ba(O_sdram_ba), .sdram_dqm(O_sdram_dqm),
@@ -213,11 +214,30 @@ module uzetang_top (
         .dbg_istart(), .dbg_pc(), .cpu_ce()
     );
 
+    // MISO from the two slots. A card releases DAT0 (pulled high) while
+    // CS is high, and so does an empty slot. A slot whose DAT0 still reads
+    // low after CS has been high for a while is not wired to a socket
+    // (e.g. a bare Tang Nano 20K's pin 75 with something on it), so it is
+    // left out; otherwise it would hold MISO low and hide the real card.
+    reg [2:0]  tdat_s = 3'b111, bdat_s = 3'b111;
+    reg [11:0] sd_idle = 12'd0;
+    reg        use_tang = 1'b1, use_board = 1'b1;
+    always @(posedge clk_cpu) begin
+        tdat_s <= {tdat_s[1:0], sd_dat0};
+        bdat_s <= {bdat_s[1:0], bsd_dat0};
+        if (!sd_cs_n)              sd_idle <= 12'd0;
+        else if (~&sd_idle)        sd_idle <= sd_idle + 12'd1;
+        else begin                 // CS high for 4095 clocks (~0.14 ms)
+            use_tang  <= tdat_s[2];
+            use_board <= bdat_s[2];
+        end
+    end
+    assign sd_miso = (sd_dat0 | ~use_tang) & (bsd_dat0 | ~use_board);
+
     assign sd_dat3 = sd_cs_n;
     assign sd_dat1 = 1'b1;
     assign sd_dat2 = 1'b1;
-    // the board's socket: an empty slot's DAT0 is pulled high, so the card
-    // that is present drives MISO
+    // the board's socket gets the same SPI signals as the micro SD slot
     assign bsd_clk  = sd_clk;
     assign bsd_cmd  = sd_cmd;
     assign bsd_dat3 = sd_cs_n;
