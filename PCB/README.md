@@ -42,6 +42,7 @@ front-left corner, y towards the back.
 | `UzeTang-Board.kicad_pro` / `.kicad_pcb` / `.kicad_sch` | KiCad 7 project (opens in KiCad 7 and later) |
 | `UzeTang-Board.pretty/`, `UzeTang-Board.kicad_sym` | Project footprint and symbol libraries (referenced by `fp-lib-table` / `sym-lib-table`) |
 | `UzeTang-Board.kicad_dru` | Custom design rules (see *DRC* below) |
+| `ASSEMBLY.md` | Assembly guide, in stages with a test after each |
 | `bom/UzeTang-Board-BOM-DigiKey.xlsx` | Digi-Key BOM; set the number of boards in F3 |
 | `gerbers/` | Gerbers and drill file, ready to upload to a PCB fab |
 | `docs/` | Renders of the copper layers, silkscreen and schematic |
@@ -142,6 +143,9 @@ firmware. To flash new firmware, unplug the ESP-12F from its sockets and use
 an ESP-12 programming adapter.
 
 ## Building one
+
+The step-by-step [assembly guide](ASSEMBLY.md) builds the board in stages,
+with a test after each. In short:
 
 1. Order the PCB from the files in `gerbers/` (2 layers, 1.6 mm, any colour).
 2. Solder the SD socket first (it is the only SMD part), then the low parts:
