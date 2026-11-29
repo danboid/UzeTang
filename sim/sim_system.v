@@ -14,6 +14,9 @@ module sim_system (
     output wire        sd_mosi,
     output wire        sd_cs_n,
     input  wire        sd_miso,
+    output wire        uart_tx,
+    input  wire        uart_rx,
+    output wire        esp_rst_n,
     output wire        led_sd,
     output wire        led_ram,
     output wire        video_locked,
@@ -40,6 +43,7 @@ module sim_system (
         .sdram_we_n(we_n), .sdram_addr(a), .sdram_ba(ba), .sdram_dqm(dqm),
         .sdram_dq_out(dq_o), .sdram_dq_oe(dq_oe), .sdram_dq_in(dq_i),
         .tmds(), .tmds_clock(),
+        .uart_tx(uart_tx), .uart_rx(uart_rx), .esp_rst_n(esp_rst_n),
         .led_sd(led_sd), .led_ram(led_ram), .video_locked(video_locked), .waiting(waiting),
         .dbg_istart(dbg_istart), .dbg_pc(dbg_pc), .cpu_ce(cpu_ce)
     );

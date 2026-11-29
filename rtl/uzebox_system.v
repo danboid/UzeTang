@@ -59,6 +59,10 @@ module uzebox_system #(
     output wire        audio_dac,    // 1-bit audio DAC (pixel clock domain)
 
     // status
+    output wire        uart_tx,      // USART0 (Uzenet ESP-12F)
+    input  wire        uart_rx,
+    output wire        esp_rst_n,
+
     output wire        led_sd,
     output wire        led_ram,
     output wire        video_locked,
@@ -99,6 +103,7 @@ module uzebox_system #(
         .lb_we(lb_we), .lb_addr(lb_waddr), .lb_data(lb_wdata),
         .frame_start(frame_start), .video_locked(video_locked),
         .snd_val(snd_val), .snd_tog(snd_tog),
+        .uart_tx(uart_tx), .uart_rx(uart_rx), .esp_rst_n(esp_rst_n),
         .led_sd(led_sd), .led_ram(led_ram),
         .dbg_istart(dbg_istart), .dbg_pc(dbg_pc)
     );

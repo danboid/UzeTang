@@ -63,6 +63,11 @@ module uzebox_core #(
     output reg         snd_tog,
 
     // status
+    // USART0 (Uzenet: ESP-12F) and the ESP's reset line (PD3, low = reset)
+    output wire        uart_tx,
+    input  wire        uart_rx,
+    output wire        esp_rst_n,
+
     output wire        led_sd,        // SD card selected
     output wire        led_ram,       // SPI RAM selected
 
@@ -86,6 +91,7 @@ module uzebox_core #(
     wire ram_cs_n  = porta[4] & ddra[4];
     wire sdc_cs_n  = ~(ddrd[6] & ~portd[6]);     // SD CS: released when not driven low
     wire vsync_pin = portb[0] & ddrb[0];
+    assign esp_rst_n = ~(ddrd[3] & ~portd[3]);   // as the Uzebox: PD3 driven low resets the ESP
 
     avr_soc soc (
         .clk(clk), .ce(ce), .rst(rst), .rst_vec(16'h7800), .wd_seed(wd_seed),
@@ -95,6 +101,7 @@ module uzebox_core #(
         .spi_int_rx(ram_cs_n ? 8'hFF : spiram_rx),
         .spi_xfer_start(spi_xfer_start), .spi_xfer_tx(spi_xfer_tx),
         .pad1_data(pad1_data), .pad2_data(pad2_data),
+        .uart_tx(uart_tx), .uart_rx(uart_rx),
         .porta(porta), .ddra(ddra), .portb(portb), .ddrb(ddrb),
         .portc(portc), .ddrc(ddrc), .portd(portd), .ddrd(ddrd),
         .snd_we(snd_we), .snd_val(snd_raw), .wdt_reset(wdt_reset),

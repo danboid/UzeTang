@@ -19,6 +19,8 @@ module ls_top (
     input  wire [7:0]  spi_int_rx,     // unused here
     input  wire        pad1_data,
     input  wire        pad2_data,
+    input  wire        uart_rx,
+    output wire        uart_tx,
     output wire [7:0]  portb, ddrb, portc,
     output wire        dbg_istart,
     output wire [15:0] dbg_pc,
@@ -49,6 +51,7 @@ module ls_top (
         .spi_sck(), .spi_mosi(), .spi_miso(spi_miso),
         .spi_int_rx(ram_cs_n ? 8'hFF : ram_rx), .spi_xfer_start(xs), .spi_xfer_tx(xtx),
         .pad1_data(pad1_data), .pad2_data(pad2_data),
+        .uart_tx(uart_tx), .uart_rx(uart_rx),
         .porta(porta), .ddra(ddra), .portb(portb), .ddrb(ddrb), .portc(portc), .ddrc(),
         .portd(), .ddrd(), .snd_we(), .snd_val(), .wdt_reset(wdtr),
         .dbg_istart(dbg_istart), .dbg_pc(dbg_pc), .dbg_sreg(dbg_sreg), .dbg_sp(dbg_sp),

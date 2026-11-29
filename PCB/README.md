@@ -56,8 +56,8 @@ front-left corner, y towards the back.
 | SD CLK / CMD / DAT0 / DAT1 / DAT2 / DAT3 | 73 / 74 / 75 / 77 / 86 / 76 | 10k pull-ups on DAT0-DAT3 |
 | RESET button | 71 | Active high, 10k pull-down (like the Tang's S1) |
 | USER button | 72 | Active high, 10k pull-down (like the Tang's S2) |
-| ESP-12F RXD (FPGA TX) / TXD (FPGA RX) | 48 / 49 | |
-| ESP-12F RST | 31 | Also pulled up to the ESP's 3.3 V |
+| ESP-12F RXD (FPGA TX) / TXD (FPGA RX) | 48 / 49 | AVR USART0 TXD / RXD |
+| ESP-12F RST | 31 | AVR PD3, as on the Uzebox; also pulled up to the ESP's 3.3 V |
 | Power LED | - | From the Tang's 3.3 V through 330 Ω |
 | Audio left / right (1-bit DAC) | 52 / 53 | Through the filters to J4 / J5 (optional) |
 | EXT header (J6) | 15-20, 41, 42, 51, 54, 55, 56, 79, 80, 85 | Every other Tang I/O; see below |
@@ -66,13 +66,12 @@ SNES pads and the SD card run from the Tang's 3.3 V pins.
 
 ## Firmware changes
 
-The SNES pads need no changes. The buttons and SD card use different pins from
-the bare Tang Nano 20K, so the bitstreams need a board constraint file:
-
-- **UzeTang:** `rtl/tang20k/uzetang_board.cst` holds the board's pins. Build
-  with `CST=uzetang_board.cst syn/oss_build.sh` (open-source tools) or
-  `UZETANG_CST=uzetang_board.cst gw_sh build.tcl` (Gowin). The default build
-  still targets a bare Tang Nano 20K.
+- **UzeTang:** no changes. The same bitstream (`uzetang.fs`, `uzetang-oss.fs`)
+  runs on a bare Tang Nano 20K and on this board: `rtl/tang20k/uzetang.cst`
+  holds both sets of pins. The board's RESET and USER buttons both reset the
+  console, like the Tang's S1 and S2. The board's SD socket and the Tang's
+  micro SD slot share the SPI signals, so use one card at a time. The ESP-12F
+  is wired to the AVR's USART0 and PD3 (ESP reset), as on the Uzebox.
 - **SNESTang:** in `nano20k.cst`, move the two buttons to 71 / 72 and the SD
   lines to the pins in the table above. Both stay active high, as on the
   Tang's own buttons.

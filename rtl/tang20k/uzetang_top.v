@@ -10,18 +10,25 @@
 //           the frame lock pauses the AVR ~0.4% of the time so its average
 //           speed matches the 59.94 Hz HDMI output)
 //
-//  Buttons: S1 = reset (hold a pad button while releasing it to enter the
-//  Bootloader5 game selector), S2 = hold for free-running (unlocked) mode.
+//  One bitstream serves a bare Tang Nano 20K and the UzeTang Board:
+//  Buttons: the Tang's S1 and S2 and the board's RESET and USER all reset
+//  the console (hold a pad button while releasing one to enter the
+//  Bootloader5 game selector).
 //  Controllers: SNES pads wired as for SNESTang (latch / clock / data).
-//  SD card: on-board micro SD slot in SPI mode.
+//  SD card: the Tang's micro SD slot and the board's full-size socket share
+//  the SPI signals; use one card at a time.
+//  Uzenet: USART0 and PD3 (ESP reset) go to an ESP-12F on pins 48/49/31, as
+//  on the UzeTang Board; TXD is also copied to the BL616's USB serial port.
 // ============================================================================
 
 `default_nettype none
 
 module uzetang_top (
     input  wire        sys_clk,        // 27 MHz
-    input  wire        s1,             // button S1 (high when pressed)
-    input  wire        s2,             // button S2 (high when pressed)
+    input  wire        s1,             // Tang button S1 (high when pressed)
+    input  wire        s2,             // Tang button S2 (high when pressed)
+    input  wire        btn_reset,      // UzeTang Board RESET (high when pressed)
+    input  wire        btn_user,       // UzeTang Board USER (high when pressed)
 
     // HDMI
     output wire        tmds_clk_p,
@@ -42,6 +49,14 @@ module uzetang_top (
     output wire        sd_dat1,
     output wire        sd_dat2,
 
+    // UzeTang Board full-size SD socket (SPI mode), same signals
+    output wire        bsd_clk,
+    output wire        bsd_cmd,
+    input  wire        bsd_dat0,
+    output wire        bsd_dat3,
+    output wire        bsd_dat1,
+    output wire        bsd_dat2,
+
     // SNES controllers
     output wire        joy1_strb,
     output wire        joy1_clk,
@@ -54,8 +69,13 @@ module uzetang_top (
     // carry SNESTang's DualShock 2 adapter lines (reserved for later).
     output wire [1:0]  led,
 
-    // UART (unused, reserved for debugging / Uzenet)
+    // UART to the BL616 (USB serial): a copy of the AVR's TXD, for debugging
     output wire        uart_txd,
+
+    // ESP-12F (Uzenet): AVR USART0 and the ESP's reset (PD3)
+    output wire        esp_rxd,        // to the ESP's RXD (AVR TXD0)
+    input  wire        esp_txd,        // from the ESP's TXD (AVR RXD0)
+    output wire        esp_rst,        // ESP reset, low = reset
 
     // embedded SDRAM (GW2AR-18 "magic" port names)
     output wire        O_sdram_clk,
@@ -119,9 +139,9 @@ module uzetang_top (
     reg [19:0] rst_cnt = 20'd0;
     reg        rst_cpu = 1'b1;
     always @(posedge clk_cpu) begin
-        s1_s <= {s1_s[1:0], s1};
-        s2_s <= {s2_s[1:0], s2};
-        if (!lock_a || !lock_b || s1_s[2]) begin
+        s1_s <= {s1_s[1:0], s1 | btn_reset};
+        s2_s <= {s2_s[1:0], s2 | btn_user};
+        if (!lock_a || !lock_b || s1_s[2] || s2_s[2]) begin
             rst_cnt <= 20'd0;
             rst_cpu <= 1'b1;
         end else if (rst_cnt != 20'hFFFFF) begin
@@ -178,16 +198,17 @@ module uzetang_top (
         .SDRAM_FREQ(28_687_500)
     ) sys (
         .clk(clk_cpu), .clk_pix(clk_pix), .clk_pix5(clk_tmds),
-        .rst(rst_cpu), .rst_pix(rst_pix), .lock_en(~s2_s[2]), .wd_seed(wd_seed),
+        .rst(rst_cpu), .rst_pix(rst_pix), .lock_en(1'b1), .wd_seed(wd_seed),
         .ld_we(1'b0), .ld_addr(15'd0), .ld_data(16'd0),
         .pad1_buttons(p1_btn), .pad1_connected(p1_conn),
         .pad2_buttons(p2_btn), .pad2_connected(p2_conn),
-        .sd_sck(sd_clk), .sd_mosi(sd_cmd), .sd_cs_n(sd_cs_n), .sd_miso(sd_dat0),
+        .sd_sck(sd_clk), .sd_mosi(sd_cmd), .sd_cs_n(sd_cs_n), .sd_miso(sd_dat0 & bsd_dat0),
         .sdram_cke(O_sdram_cke), .sdram_cs_n(O_sdram_cs_n), .sdram_ras_n(O_sdram_ras_n),
         .sdram_cas_n(O_sdram_cas_n), .sdram_we_n(O_sdram_wen_n), .sdram_addr(O_sdram_addr),
         .sdram_ba(O_sdram_ba), .sdram_dqm(O_sdram_dqm),
         .sdram_dq_out(dq_out), .sdram_dq_oe(dq_oe), .sdram_dq_in(IO_sdram_dq),
         .tmds(tmds), .tmds_clock(tmds_clock), .audio_dac(audio_dac),
+        .uart_tx(esp_rxd), .uart_rx(esp_txd), .esp_rst_n(esp_rst),
         .led_sd(led_sd), .led_ram(led_ram), .video_locked(vlocked), .waiting(waiting),
         .dbg_istart(), .dbg_pc(), .cpu_ce()
     );
@@ -195,7 +216,14 @@ module uzetang_top (
     assign sd_dat3 = sd_cs_n;
     assign sd_dat1 = 1'b1;
     assign sd_dat2 = 1'b1;
-    assign uart_txd = 1'b1;
+    // the board's socket: an empty slot's DAT0 is pulled high, so the card
+    // that is present drives MISO
+    assign bsd_clk  = sd_clk;
+    assign bsd_cmd  = sd_cmd;
+    assign bsd_dat3 = sd_cs_n;
+    assign bsd_dat1 = 1'b1;
+    assign bsd_dat2 = 1'b1;
+    assign uart_txd = esp_rxd;
 
     // ------------------------------------------------------------------
     // HDMI differential outputs

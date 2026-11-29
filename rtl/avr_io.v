@@ -11,8 +11,9 @@
 //
 //  Implemented: GPIO ports A-D, Timer1 (normal / CTC, clk/1), watchdog
 //  (interrupt + system reset), SPI master (mode 0, real SCK/MOSI/MISO),
-//  EEPROM (2 KB, external RAM), SPM self programming control, USART0 TX
-//  completion timing (used by some video modes), Timer2 OCR2A audio capture.
+//  EEPROM (2 KB, external RAM), SPM self programming control, USART0
+//  (asynchronous TX and RX on real pins, with the TX flag timing of
+//  CUzeBox-ex, which some video modes rely on), Timer2 OCR2A audio capture.
 // ============================================================================
 
 `default_nettype none
@@ -72,6 +73,12 @@ module avr_io (
     input  wire        pad1_data,
     input  wire        pad2_data,
 
+    // USART0 pins (TXD0 = PD1, RXD0 = PD0); idle high. The serial bit
+    // timing runs on every clock, not only on 'ce', so the frame lock's
+    // pauses of the AVR don't stretch bits on the wire.
+    output wire        uart_tx,
+    input  wire        uart_rx,
+
     // Port outputs
     output wire [7:0]  porta, ddra,
     output wire [7:0]  portb, ddrb,
@@ -126,6 +133,9 @@ module avr_io (
 
     // Hardware-modified registers
     reg [7:0]  pina, tifr1, eecr, eedr, spsr, spdr, spmcsr, wdtcsr, ucsr0a, ucsr0c;
+    reg [9:0]  rx_q0, rx_q1;     // USART receive buffer: {parity err, frame err, data}
+    reg [1:0]  rx_cnt;           // bytes in it
+    reg        rx_dor;           // data overrun
     reg [15:0] tcnt1;
     reg [15:0] ocr1a, ocr1b;     // written through the 16 bit TEMP latch
     reg [7:0]  t1_latch;         // TEMP register (shared by 16 bit accesses)
@@ -168,9 +178,10 @@ module avr_io (
         A_SPDR:   io_rdata = spdr;
         A_SPMCSR: io_rdata = spmcsr;
         A_WDTCSR: io_rdata = wdtcsr;
-        A_UCSR0A: io_rdata = ucsr0a;
         A_UCSR0C: io_rdata = ucsr0c;
-        A_UDR0:   io_rdata = 8'hFF;          // no receiver attached
+        A_UDR0:   io_rdata = rx_cnt != 2'd0 ? rx_q0[7:0] : 8'hFF;
+        A_UCSR0A: io_rdata = {rx_cnt != 2'd0, ucsr0a[6:5], rx_q0[8], rx_dor,
+                              rx_q0[9], ucsr0a[1:0]};
         A_TCNT1L: io_rdata = tcnt1[7:0];
         A_TCNT1H: io_rdata = t1_latch;
         A_OCR1AL: io_rdata = ocr1a[7:0];
@@ -200,8 +211,9 @@ module avr_io (
     wire p_t1a  = tifr1[1] & r_timsk1[1];
     wire p_t1b  = tifr1[2] & r_timsk1[2];
     wire p_t1o  = tifr1[0] & r_timsk1[0];
+    wire p_urx  = (rx_cnt != 2'd0) & r_ucsr0b[7]; // RXC & RXCIE
     wire p_usr  = ucsr0a[6] & r_ucsr0b[6];     // TXC & TXCIE
-    wire p_any  = p_spi | p_wdt | p_t1a | p_t1b | p_t1o | p_usr;
+    wire p_any  = p_spi | p_wdt | p_t1a | p_t1b | p_t1o | p_urx | p_usr;
     wire ev_eff = event_it | ev_now;
     wire chk    = it_chk & ev_eff;
     wire [15:0] vbase = r_mcucr[1] ? 16'h7800 : 16'h0000;
@@ -214,6 +226,7 @@ module avr_io (
         else if (p_t1b) it_vec = vbase + 16'h001C;
         else if (p_t1o) it_vec = vbase + 16'h001E;
         else if (p_spi) it_vec = vbase + 16'h0026;
+        else if (p_urx) it_vec = vbase + 16'h0028;
         else            it_vec = vbase + 16'h002C;
     end
 
@@ -268,6 +281,155 @@ module avr_io (
         if (ucsr0c[7:6] == 2'd3) us_bits = 4'd8;
     end
     wire [19:0] us_frame_cyc = ({8'd0, r_ubrr} + 20'd1) * {15'd0, us_scale} * {16'd0, us_bits};
+
+    // bit time in clocks, data bits (5-9), parity, as set up now
+    wire [16:0] us_bit_cyc = ({5'd0, r_ubrr} + 17'd1) * {12'd0, us_scale};
+    wire [3:0]  us_dbits   = ({r_ucsr0b[2], ucsr0c[2:1]} == 3'd7) ? 4'd9 :
+                             4'd5 + {2'd0, ucsr0c[2:1]};
+    wire        us_par_en  = ucsr0c[5];
+    wire        us_par_odd = ucsr0c[4];
+
+    // ---- transmitter: shifts out each frame the flag timing starts
+    reg  [12:0] tx_sh;          // frame bits, LSB first (start bit first)
+    reg  [3:0]  tx_left;        // bits still to send
+    reg  [16:0] tx_bcnt;        // clocks left in this bit
+    reg  [16:0] tx_bper;
+    reg  [8:0]  tx_buf;         // byte waiting in the UDR0 buffer (9th bit = TXB80)
+    wire        tx_busy = (tx_left != 4'd0);
+    assign uart_tx = tx_busy ? tx_sh[0] : 1'b1;
+
+    function [12:0] tx_frame;   // start, data, parity, stop bits (stop = 1s)
+        input [8:0] d;
+        input [3:0] nd;
+        input       pen, podd;
+        integer i;
+        reg p;
+        begin
+            tx_frame = 13'h1FFF;
+            tx_frame[0] = 1'b0;
+            p = podd;
+            for (i = 0; i < 9; i = i + 1)
+                if (i < nd) begin
+                    tx_frame[1 + i] = d[i];
+                    p = p ^ d[i];
+                end
+            if (pen) tx_frame[1 + nd] = p;
+        end
+    endfunction
+
+    // a frame starts: UDR0 written with the transmitter idle, or the
+    // buffered byte moving on at the end of a frame (same events as the flags)
+    wire        tx_udre   = ucsr0a[5] | us_fire;     // UDRE after this clock's tick
+    wire        tx_wr     = ce & io_we & (wa == A_UDR0) & r_ucsr0b[3] & tx_udre &
+                            ~(rst | wdt_rst);
+    wire        tx_to_buf = tx_wr & us_act & ~(us_fire & ucsr0a[5]);
+    wire        tx_go_wr  = tx_wr & ~tx_to_buf;
+    wire        tx_go_buf = ce & us_fire & ~ucsr0a[5] & ~(rst | wdt_rst);
+    wire [8:0]  tx_byte   = tx_go_wr ? {r_ucsr0b[0], io_wdata} : tx_buf;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            tx_left <= 4'd0;
+            tx_sh   <= 13'h1FFF;
+        end else if (tx_go_wr || tx_go_buf) begin
+            tx_sh   <= tx_frame(tx_byte, us_dbits, us_par_en, us_par_odd);
+            tx_left <= us_bits;
+            tx_bper <= us_bit_cyc;
+            tx_bcnt <= us_bit_cyc;
+        end else if (tx_busy) begin
+            if (tx_bcnt == 17'd1) begin
+                tx_sh   <= {1'b1, tx_sh[12:1]};
+                tx_left <= tx_left - 4'd1;
+                tx_bcnt <= tx_bper;
+            end else
+                tx_bcnt <= tx_bcnt - 17'd1;
+        end
+        if (tx_to_buf) tx_buf <= {r_ucsr0b[0], io_wdata};
+    end
+
+    // ---- receiver: samples the middle of each bit, every clock
+    reg  [2:0]  rx_s = 3'b111;  // synchroniser
+    always @(posedge clk) rx_s <= {rx_s[1:0], uart_rx};
+    wire        rx_in = rx_s[2];
+    localparam  RX_IDLE = 3'd0, RX_START = 3'd1, RX_DATA = 3'd2, RX_PAR = 3'd3,
+                RX_STOP = 3'd4, RX_BREAK = 3'd5;
+    reg  [2:0]  rx_st;
+    reg  [16:0] rx_bcnt;
+    reg  [3:0]  rx_n;
+    reg  [8:0]  rx_sh;
+    reg         rx_p;
+    reg  [9:0]  rx_pend_d;      // {parity error, frame error, data[7:0]}
+    reg         rx_pend;        // a received byte waits for a 'ce' clock
+    wire [8:0]  rx_al = rx_sh >> (4'd9 - us_dbits);   // data bits, aligned
+    wire        rx_en   = r_ucsr0b[4];
+    wire        rx_push = ce & rx_pend & rx_en;
+
+    always @(posedge clk) begin
+        if (rst || !rx_en) begin
+            rx_st <= RX_IDLE;
+        end else case (rx_st)
+        RX_IDLE: if (!rx_in) begin
+            rx_st   <= RX_START;
+            rx_bcnt <= {1'b0, us_bit_cyc[16:1]};    // to the middle of the start bit
+        end
+        RX_START: if (rx_bcnt == 17'd1) begin
+            rx_st   <= rx_in ? RX_IDLE : RX_DATA;   // high again: a glitch
+            rx_bcnt <= us_bit_cyc;
+            rx_n    <= 4'd0;
+            rx_p    <= us_par_odd;
+        end else rx_bcnt <= rx_bcnt - 17'd1;
+        RX_DATA: if (rx_bcnt == 17'd1) begin
+            rx_sh   <= {rx_in, rx_sh[8:1]};
+            rx_p    <= rx_p ^ rx_in;
+            rx_n    <= rx_n + 4'd1;
+            rx_bcnt <= us_bit_cyc;
+            if (rx_n + 4'd1 == us_dbits) rx_st <= us_par_en ? RX_PAR : RX_STOP;
+        end else rx_bcnt <= rx_bcnt - 17'd1;
+        RX_PAR: if (rx_bcnt == 17'd1) begin
+            rx_p    <= rx_p ^ rx_in;
+            rx_bcnt <= us_bit_cyc;
+            rx_st   <= RX_STOP;
+        end else rx_bcnt <= rx_bcnt - 17'd1;
+        RX_STOP: if (rx_bcnt == 17'd1) begin
+            // the data bits arrived LSB first at the top of rx_sh
+            rx_pend_d <= {us_par_en & rx_p, ~rx_in, rx_al[7:0]};
+            rx_st     <= rx_in ? RX_IDLE : RX_BREAK;
+        end else rx_bcnt <= rx_bcnt - 17'd1;
+        default: if (rx_in) rx_st <= RX_IDLE;      // wait for the line to go idle
+        endcase
+
+        if (rst || !rx_en)          rx_pend <= 1'b0;
+        else if (rx_st == RX_STOP && rx_bcnt == 17'd1) rx_pend <= 1'b1;
+        else if (ce)                rx_pend <= 1'b0;
+    end
+
+    // receive buffer: two bytes, as on the ATmega644 (AVR side, 'ce' clocks)
+    wire        rx_pop = ce & io_re & (io_addr == A_UDR0) & (rx_cnt != 2'd0);
+    always @(posedge clk) begin
+        if (rst || wdt_rst || !rx_en) begin
+            rx_cnt <= 2'd0;
+            rx_dor <= 1'b0;
+        end else if (ce) begin
+            case ({rx_push, rx_pop})
+            2'b10: begin
+                if (rx_cnt == 2'd0)      begin rx_q0 <= rx_pend_d; rx_cnt <= 2'd1; end
+                else if (rx_cnt == 2'd1) begin rx_q1 <= rx_pend_d; rx_cnt <= 2'd2; end
+                else rx_dor <= 1'b1;                    // full: the byte is lost
+            end
+            2'b01: begin
+                rx_q0  <= rx_q1;
+                rx_cnt <= rx_cnt - 2'd1;
+                rx_dor <= 1'b0;
+            end
+            2'b11: begin
+                if (rx_cnt == 2'd1) rx_q0 <= rx_pend_d;
+                else begin rx_q0 <= rx_q1; rx_q1 <= rx_pend_d; end
+                rx_dor <= 1'b0;
+            end
+            default: ;
+            endcase
+        end
+    end
 
     // ------------------------------------------------------------------
     // SPI master
@@ -348,6 +510,7 @@ module avr_io (
                 else if (p_t1b) tifr1_t[2] = 1'b0;
                 else if (p_t1o) tifr1_t[0] = 1'b0;
                 else if (p_spi) spsr_t[7] = 1'b0;
+                else if (p_urx) ;           // RXC stays until UDR0 is read
                 else            ucsr0a_t[6] = 1'b0;
             end
         end
@@ -369,6 +532,7 @@ module avr_io (
             else begin ucsr0a_t[6] = 1'b1; ev_n = 1'b1; end         // transmission complete
         end
         if (spi_done) begin spsr_t[7] = 1'b1; ev_n = 1'b1; spdr_t = spi_rx; end
+        if (rx_push) ev_n = 1'b1;
         if (ee_fire) begin
             if (ee_wrte) eecr_t = eecr_t & ~8'h02;
             else         eecr_t = eecr_t & ~8'h04;

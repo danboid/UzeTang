@@ -22,6 +22,9 @@
 //                    OCR2A write, i.e. per scanline, 15734 Hz) as a WAV file
 //    -g game.hex     preload a game at 0x0000 as well
 //    -n              disable frame lock
+//  environment:
+//    UART_LOOP=1     wire the USART's TXD back to its RXD (the ESP-12F pins)
+//    UART_BIT=n      decode TXD at n clocks per bit and print each byte
 // ============================================================================
 #include <cstdio>
 #include <cstdlib>
@@ -335,6 +338,34 @@ int main(int argc, char** argv)
         if (cpu_edge && t->clk) {
             if (t->cpu_ce) ce_cycles++; else wait_cycles++;
             t->sd_miso = sd.step(t->sd_sck, t->sd_mosi, t->sd_cs_n);
+            {   // USART: UART_LOOP=1 wires TXD back to RXD; UART_BIT=n (clocks
+                // per bit, e.g. 248 for UBRR0=30 with U2X) decodes TXD to stdout
+                static const bool loop = getenv("UART_LOOP") != nullptr;
+                static const long ubit = getenv("UART_BIT") ? atol(getenv("UART_BIT")) : 0;
+                static long ut = 0, ustart = -1, minw = 1L << 30, lastedge = -1;
+                static int uq = 1;
+                t->uart_rx = loop ? t->uart_tx : 1;
+                int u = t->uart_tx;
+                ut++;
+                if (u != uq) {
+                    if (lastedge >= 0 && ut - lastedge < minw) { minw = ut - lastedge; }
+                    lastedge = ut;
+                    if (ubit && !u && ustart < 0) ustart = ut;
+                }
+                uq = u;
+                static std::vector<uint8_t> hist;
+                if (ubit) {
+                    if (ustart >= 0) hist.push_back((uint8_t)u);
+                    if (ustart >= 0 && (long)hist.size() >= ubit * 19 / 2) {
+                        unsigned v = 0;
+                        for (int k = 0; k < 8; k++) v |= (unsigned)hist[ubit * (2 * k + 3) / 2] << k;
+                        bool stop = hist[ubit * 19 / 2 - 1];
+                        printf("UART TX %02x%s (frame %d, shortest level %ld clocks)\n", v,
+                               stop ? "" : " FRAMING ERROR", hframe, minw);
+                        hist.clear(); ustart = -1;
+                    }
+                }
+            }
             if (wavfn) {
                 int tg = R->sim_system__DOT__sys__DOT__snd_tog;
                 if (snd_tog_q >= 0 && tg != snd_tog_q) wav.put(R->sim_system__DOT__sys__DOT__snd_val);

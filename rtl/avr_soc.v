@@ -43,6 +43,10 @@ module avr_soc (
     input  wire        pad1_data,
     input  wire        pad2_data,
 
+    // USART0 (idle high)
+    output wire        uart_tx,
+    input  wire        uart_rx,
+
     // ports
     output wire [7:0]  porta, ddra, portb, ddrb, portc, ddrc, portd, ddrd,
 
@@ -121,6 +125,7 @@ module avr_soc (
         .spi_sck(spi_sck), .spi_mosi(spi_mosi), .spi_miso(spi_miso),
         .spi_int_rx(spi_int_rx), .spi_xfer_start(spi_xfer_start), .spi_xfer_tx(spi_xfer_tx),
         .pad1_data(pad1_data), .pad2_data(pad2_data),
+        .uart_tx(uart_tx), .uart_rx(uart_rx),
         .porta(porta), .ddra(ddra), .portb(portb), .ddrb(ddrb),
         .portc(portc), .ddrc(ddrc), .portd(portd), .ddrd(ddrd),
         .snd_we(snd_we), .snd_val(snd_val)

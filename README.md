@@ -38,11 +38,17 @@ See [this forum topic](https://uzebox.org/forums/viewtopic.php?t=11951) for disc
 | micro SD | on-board slot | SPI mode, FAT16/FAT32, SD and SDHC |
 | SNES pad 1 | latch 28, clock 27, data 25 | as SNESTang |
 | SNES pad 2 | latch 29, clock 26, data 30 | as SNESTang |
-| S1 button | 88 | reset (see below) |
-| S2 button | 87 | hold for free-running video (no frame lock), for diagnosis |
+| S1 / S2 buttons | 88 / 87 | either one resets (see below) |
 | LED0 / LED1 | 15 / 16 | SD access / slow blink = video OK, fast blink = no video sync |
+| ESP-12F (Uzenet) | AVR TXD 48, RXD 49, ESP reset 31 | USART0, and PD3 as the Uzebox's ESP reset; TXD is also copied to the USB serial port |
 
 Pins 17–20 (SNESTang's DualShock 2 adapter) are left unused.
+
+The same bitstream also drives the [UzeTang Board](PCB/README.md): its RESET
+and USER buttons (pins 71 / 72) reset the console like S1 / S2, its full-size
+SD socket (pins 73–77, 86) shares the SPI signals with the micro SD slot (use
+one card at a time), and the ESP-12F and analog audio pins above go to its
+Uzenet socket and RCA jacks.
 
 ## Using it
 
@@ -56,8 +62,8 @@ Pins 17–20 (SNESTang's DualShock 2 adapter) are left unused.
      the selector.
 4. Choose a game with **Up/Down** and press **Start** (or Select). The game is
    written into the AVR's flash, which takes a second or two, and then starts.
-5. **S1** resets the console. Hold any pad button while pressing S1 to return to
-   the selector. **B** in the selector switches between "reset starts the game"
+5. **S1** (or S2) resets the console. Hold any pad button while pressing it to
+   return to the selector. **B** in the selector switches between "reset starts the game"
    and "reset opens the menu"; this setting is kept until power-off. In game,
    Start+Select+Y+B is the usual Uzebox soft reset.
 
@@ -199,11 +205,11 @@ The results below are from yosys 0.33 and nextpnr-himbaechel master
 
 | Resource | Used | Available |
 |---|---|---|
-| LUT4 (after packing, nextpnr) | 15,610 | 20,736 (75%) |
-| Flip-flops | 2,544 | 15,552 (16%) |
+| LUT4 (after packing, nextpnr) | 15,988 | 20,736 (77%) |
+| Flip-flops | 2,683 | 15,552 (17%) |
 | Block RAM | 41 | 46 (89%) |
 | AVR clock Fmax | 31.7 MHz | needs 28.69 MHz |
-| Pixel clock Fmax | 66 MHz | needs 27 MHz |
+| Pixel clock Fmax | 64 MHz | needs 27 MHz |
 
 ### Bootloader
 

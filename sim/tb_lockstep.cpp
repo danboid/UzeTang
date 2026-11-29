@@ -162,7 +162,7 @@ int main(int argc, char** argv)
     t->rst = 1; t->clk = 0;
     t->rst_vec = boot ? 0x7800 : 0x0000;
     t->wd_seed = 0;
-    t->pad1_data = 1; t->pad2_data = 1;
+    t->pad1_data = 1; t->pad2_data = 1; t->uart_rx = 1;
     t->spi_miso = 1;
     t->spi_int_rx = 0xFF;
     t->ce = 1;
