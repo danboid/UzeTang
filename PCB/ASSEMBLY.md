@@ -38,9 +38,10 @@ the [board README](README.md).
   Flux is a must for the SD socket (stage 3), the board's only surface-mount
   part.
 - Side cutters, tweezers and a multimeter.
+- Solder flux.
 - A USB-C cable and a computer with
   [openFPGALoader](../README.md#flashing) to flash the Tang Nano 20K.
-- A TV or monitor with HDMI, and two SNES controllers.
+- A HDMI TV or monitor and a SNES controller.
 
 ### Reading the board
 
@@ -116,6 +117,14 @@ them together takes no longer than testing one.
 4. **J1 and J2**, the SNES sockets. As on the Uzebox, each socket sits against
    the front edge with its seven straight pins lying flat on the seven long
    pads on top of the board.
+
+   It is much easier to solder the SNES sockets by placing the PCB and sockets
+   into the lower part of the 3D printed case during soldering.
+
+   It is recommended that you apply a thin layer of flux over all of the
+   SNES connector pads before you position the connectors for soldering. This
+   helps the solder stick to the pads.
+
    - Line the socket up so each pin is centred on its pad and the socket face
      is square to the board edge.
    - Solder one end pin, check the alignment again from the front and from
