@@ -41,7 +41,7 @@ the [board README](README.md).
 - Solder flux.
 - A USB-C cable and a computer with
   [openFPGALoader](../README.md#flashing) to flash the Tang Nano 20K.
-- A HDMI TV or monitor and a SNES controller.
+- A HDMI TV or monitor and a [SNES controller](https://uzebox.org/wiki/Uzebox_FAQ#Where_can_I_buy_Uzebox_compatible_controllers?).
 
 ### Reading the board
 
