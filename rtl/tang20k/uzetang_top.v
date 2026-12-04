@@ -77,6 +77,10 @@ module uzetang_top (
     input  wire        esp_txd,        // from the ESP's TXD (AVR RXD0)
     output wire        esp_rst,        // ESP reset, low = reset
 
+    // the same serial port on the UzeTang Board's EXT header (J6 pins 9 / 10)
+    output wire        ext_txd,        // AVR TXD0 out
+    input  wire        ext_rxd,        // AVR RXD0 in
+
     // embedded SDRAM (GW2AR-18 "magic" port names)
     output wire        O_sdram_clk,
     output wire        O_sdram_cke,
@@ -193,6 +197,7 @@ module uzetang_top (
     wire       led_sd, led_ram, vlocked, waiting;
     wire       sd_cs_n;
     wire       sd_miso;
+    wire       uart_rx;
 
     uzebox_system #(
         .SPIRAM_BITS(23),         // 8 MB (the whole SDRAM)
@@ -209,7 +214,7 @@ module uzetang_top (
         .sdram_ba(O_sdram_ba), .sdram_dqm(O_sdram_dqm),
         .sdram_dq_out(dq_out), .sdram_dq_oe(dq_oe), .sdram_dq_in(IO_sdram_dq),
         .tmds(tmds), .tmds_clock(tmds_clock), .audio_dac(audio_dac),
-        .uart_tx(esp_rxd), .uart_rx(esp_txd), .esp_rst_n(esp_rst),
+        .uart_tx(esp_rxd), .uart_rx(uart_rx), .esp_rst_n(esp_rst),
         .led_sd(led_sd), .led_ram(led_ram), .video_locked(vlocked), .waiting(waiting),
         .dbg_istart(), .dbg_pc(), .cpu_ce()
     );
@@ -244,6 +249,24 @@ module uzetang_top (
     assign bsd_dat1 = 1'b1;
     assign bsd_dat2 = 1'b1;
     assign uart_txd = esp_rxd;
+    assign ext_txd  = esp_rxd;
+
+    // AVR RXD0 from the ESP-12F socket and the EXT header. Both are pulled
+    // high, so an unused input reads idle and the two can simply be ANDed.
+    // An input held low for ~9 ms (a connected device that is switched off,
+    // or something else on the pin) is left out until it goes high again,
+    // so it can't block the other one. Use one sender at a time.
+    reg [2:0]  erx_s = 3'b111, xrx_s = 3'b111;
+    reg [17:0] erx_low = 18'd0, xrx_low = 18'd0;
+    always @(posedge clk_cpu) begin
+        erx_s <= {erx_s[1:0], esp_txd};
+        xrx_s <= {xrx_s[1:0], ext_rxd};
+        if (erx_s[2])        erx_low <= 18'd0;
+        else if (~&erx_low)  erx_low <= erx_low + 18'd1;
+        if (xrx_s[2])        xrx_low <= 18'd0;
+        else if (~&xrx_low)  xrx_low <= xrx_low + 18'd1;
+    end
+    assign uart_rx = (esp_txd | &erx_low) & (ext_rxd | &xrx_low);
 
     // ------------------------------------------------------------------
     // HDMI differential outputs

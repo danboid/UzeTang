@@ -41,6 +41,7 @@ See [this forum topic](https://uzebox.org/forums/viewtopic.php?t=11951) for disc
 | S1 / S2 buttons | 88 / 87 | either one resets (see below) |
 | LED0 / LED1 | 15 / 16 | SD access / slow blink = video OK, fast blink = no video sync |
 | ESP-12F (Uzenet) | AVR TXD 48, RXD 49, ESP reset 31 | USART0, and PD3 as the Uzebox's ESP reset; TXD is also copied to the USB serial port |
+| Serial port on the board's EXT header | TXD 41, RXD 42 | the same USART0, for a 3.3 V serial device (J6 pins 9 / 10); use it or the ESP-12F, not both at once |
 
 Pins 17–20 (SNESTang's DualShock 2 adapter) are left unused.
 

@@ -40,6 +40,12 @@ IO_LOC "esp_txd" 49;
 IO_PORT "esp_txd" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
 IO_LOC "esp_rst" 31;
 IO_PORT "esp_rst" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+// The same serial port on the UzeTang Board's EXT header: J6 pin 9 = TXD
+// (out), J6 pin 10 = RXD (in, pulled up)
+IO_LOC "ext_txd" 41;
+IO_PORT "ext_txd" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "ext_rxd" 42;
+IO_PORT "ext_rxd" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
 // LEDs (pins 17-20 are left free for SNESTang's DS2 adapter)
 IO_LOC "led[0]" 15;
 IO_PORT "led[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;

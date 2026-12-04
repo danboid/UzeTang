@@ -460,7 +460,9 @@ helps if this test fails.
 ## Stage 7: EXT expansion header (optional)
 
 J6 brings out every Tang I/O pin the board doesn't use, plus 3.3 V, 5 V and
-GND, for add-ons. Nothing in UzeTang uses it yet. The pinout is in the
+GND, for add-ons. UzeTang puts the console's serial port on it: J6 pin 9 is
+TX (out) and pin 10 is RX (in), at 3.3 V. The other signal pins are unused.
+The full pinout is in the
 [board README](README.md#ext-expansion-header-optional).
 
 ### Parts
@@ -483,8 +485,14 @@ With the board powered, measure to GND (J6 pins 18, 19 and 20):
 
 - J6 pin 1: 3.3 V.
 - J6 pin 2: 5 V.
+- J6 pins 9 and 10 (serial TX and RX): about 3.3 V, the idle level.
 
-**Passed** if both are right and no pins are bridged. All the signal pins are
+**Passed** if all are right and no pins are bridged.
+
+To try the serial port, connect a 3.3 V USB serial adapter: J6 pin 9 to the
+adapter's RX, pin 10 to its TX, and GND to GND. A terminal on your computer
+then shows what Uzenet programs send, as with the ESP-12F (unplug the ESP-12F
+first, so only one device sends to the console). All the signal pins are
 3.3 V logic, straight from the FPGA: never connect 5 V logic to them.
 
 ## Finishing

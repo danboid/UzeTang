@@ -113,7 +113,7 @@ pad) is at the front left; odd pins are in the front row.
 | 3 | Tang pin 15 | 4 | Tang pin 16 |
 | 5 | Tang pin 17 | 6 | Tang pin 18 |
 | 7 | Tang pin 19 | 8 | Tang pin 20 |
-| 9 | Tang pin 41 | 10 | Tang pin 42 |
+| 9 | Tang pin 41: **UART TX** (out) | 10 | Tang pin 42: **UART RX** (in) |
 | 11 | Tang pin 51 | 12 | Tang pin 54 |
 | 13 | Tang pin 55 | 14 | Tang pin 56 |
 | 15 | Tang pin 79 | 16 | Tang pin 80 |
@@ -128,6 +128,15 @@ Nano 20K itself, so check its schematic before using them:
 - 79 drives the Tang's WS2812 RGB LED.
 - 80 and 85 are shared with the Tang's own micro SD slot: leave that slot
   empty if you use them.
+
+Pins 9 and 10 carry the console's serial port (the AVR's USART0: TXD0 out
+on pin 9, RXD0 in on pin 10), the same one that goes to the ESP-12F socket.
+Connect them crosswise to a 3.3 V serial device: J6 pin 9 to its RX, J6 pin
+10 to its TX, and a GND pin (18-20) to its GND. TX goes to both places at
+once. RX is pulled high and is combined with the ESP-12F's, so only one of
+them should send at a time: unplug the ESP-12F to use J6. A device that holds
+RX low for more than about 9 ms (for example, one that is switched off) is
+ignored until RX goes high again, so it doesn't block the ESP-12F.
 
 The 3.3 V and 5 V pins come from the Tang's supply (5 V is the USB-C supply),
 so keep the load small.
