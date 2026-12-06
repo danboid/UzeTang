@@ -25,9 +25,11 @@ ports and a power LED. It plays games from the Tang Nano 20K's own micro SD
 slot and sends sound over HDMI. Stop there if that is all you need; the other
 stages are independent of each other and can be added later.
 
-The parts and Digi-Key part numbers are in
+Each stage's parts table gives the Digi-Key part numbers. The full list, with
+quantities, is in
 [`bom/UzeTang-Board-BOM-DigiKey.xlsx`](bom/UzeTang-Board-BOM-DigiKey.xlsx),
-grouped the same way. Board details, pin assignments and case notes are in
+grouped the same way; it can be pasted straight into Digi-Key's BOM Manager.
+Part numbers can be superseded, so check stock before ordering. Board details, pin assignments and case notes are in
 the [board README](README.md).
 
 ## Before you start
@@ -95,14 +97,14 @@ it to the Tang Nano 20K.
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| R1, R2 | 4.75k resistor | SNES data pull-ups |
-| C1, C2 | 100 nF ceramic (`104`) | Controller port supply |
-| C5 | 220 µF electrolytic | 5 V supply; mind the polarity |
-| J1, J2 | SNES controller socket, straight pins | Same sockets as the Uzebox |
-| U1 | 2 × 1×20 female header, 2.54 mm | Sockets for the Tang Nano 20K |
-| – | Sipeed Tang Nano 20K | With its male pin headers soldered |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| R1, R2 | 4.75k resistor | 2019-MF1/4DC4751F-ND | SNES data pull-ups |
+| C1, C2 | 100 nF ceramic (`104`) | 478-3192-ND | Controller port supply |
+| C5 | 220 µF electrolytic | 1572-1696-ND | 5 V supply; mind the polarity |
+| J1, J2 | SNES controller socket, straight pins | – (AliExpress, as for the Uzebox) | Same sockets as the Uzebox |
+| U1 | 2 × 1×20 female header, 2.54 mm | S6104-ND | Sockets for the Tang Nano 20K |
+| – | Sipeed Tang Nano 20K | – (Sipeed / AliExpress) | With its male pin headers soldered |
 
 Both ports are fitted in this stage. They are the same circuit, and testing
 them together takes no longer than testing one.
@@ -205,10 +207,10 @@ bottom half:
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| R9 | 332 Ω resistor | LED current |
-| D1 | 3 mm green LED | Under the case's light pipe |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| R9 | 332 Ω resistor | 332XBK-ND | LED current |
+| D1 | 3 mm green LED | 67-1056-ND | Under the case's light pipe |
 
 ### Steps
 
@@ -251,14 +253,14 @@ card out of the Tang's slot.
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| J3 | SD socket, Würth 693063020911 (SMD) | The only surface-mount part |
-| R3, R4, R5, R6 | 10k resistor | SD card pull-ups |
-| C3 | 10 µF electrolytic | SD card supply; mind the polarity |
-| C4 | 100 nF ceramic (`104`) | SD card supply |
-| R7, R8 | 10k resistor | Button pull-downs |
-| SW1, SW2 | 6 mm tactile switch | RESET (left) and USER (right) |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| J3 | SD socket, Würth 693063020911 (SMD) | 732-3816-1-ND | The only surface-mount part |
+| R3, R4, R5, R6 | 10k resistor | 10.0KXBK-ND | SD card pull-ups |
+| C3 | 10 µF electrolytic | P19607CT-ND | SD card supply; mind the polarity |
+| C4 | 100 nF ceramic (`104`) | 478-3192-ND | SD card supply |
+| R7, R8 | 10k resistor | 10.0KXBK-ND | Button pull-downs |
+| SW1, SW2 | 6 mm tactile switch | 2223-TS02-66-43-BK-100-LCR-D-ND | RESET (left) and USER (right) |
 
 ### Steps
 
@@ -316,12 +318,12 @@ console, so this is all it needs.
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| R14 | 1.00k resistor | Filter |
-| C10 | 10 nF ceramic (`103`) | Filter |
-| C12 | 10 µF electrolytic | DC blocking; mind the polarity |
-| J4 | RCA jack, white (CUI RCJ-043) | AUDIO L, at the back |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| R14 | 1.00k resistor | 1.00KXBK-ND | Filter |
+| C10 | 10 nF ceramic (`103`) | 478-3178-ND | Filter |
+| C12 | 10 µF electrolytic | P19607CT-ND | DC blocking; mind the polarity |
+| J4 | RCA jack, white (CUI RCJ-043) | CP-1420-ND | AUDIO L, at the back |
 
 ### Steps
 
@@ -359,12 +361,12 @@ doesn't have that yet.
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| R15 | 1.00k resistor | Filter |
-| C11 | 10 nF ceramic (`103`) | Filter |
-| C13 | 10 µF electrolytic | DC blocking; mind the polarity |
-| J5 | RCA jack, red (CUI RCJ-042) | AUDIO R, at the back left |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| R15 | 1.00k resistor | 1.00KXBK-ND | Filter |
+| C11 | 10 nF ceramic (`103`) | 478-3178-ND | Filter |
+| C13 | 10 µF electrolytic | P19607CT-ND | DC blocking; mind the polarity |
+| J5 | RCA jack, red (CUI RCJ-042) | CP-1419-ND | AUDIO R, at the back left |
 
 ### Steps
 
@@ -395,16 +397,16 @@ unchanged.
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| R10, R11, R12, R13 | 10k resistor | ESP-12F pull-ups (EN, RST, GPIO0, GPIO2) |
-| C9 | 100 nF ceramic (`104`) | ESP supply |
-| C6, C7 | 10 µF electrolytic | Regulator input and output; mind the polarity |
-| C8 | 220 µF electrolytic | ESP supply; mind the polarity |
-| U3 | LD1117V33 regulator, TO-220 | Lies flat |
-| – | 2 × 8-pin 2 mm female receptacle | Soldered to the board |
-| – | 2 × 8-pin 2 mm male header | Soldered to the ESP-12F |
-| U2 | ESP-12F module | Plugs in; removable |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| R10, R11, R12, R13 | 10k resistor | 10.0KXBK-ND | ESP-12F pull-ups (EN, RST, GPIO0, GPIO2) |
+| C9 | 100 nF ceramic (`104`) | 478-3192-ND | ESP supply |
+| C6, C7 | 10 µF electrolytic | P19607CT-ND | Regulator input and output; mind the polarity |
+| C8 | 220 µF electrolytic | 1572-1696-ND | ESP supply; mind the polarity |
+| U3 | LD1117V33 regulator, TO-220 | 497-1491-5-ND | Lies flat |
+| – | 2 × 8-pin 2 mm female receptacle | 2057-2RS1-08-G-ND | Soldered to the board |
+| – | 2 × 8-pin 2 mm male header | 952-2278-ND | Soldered to the ESP-12F |
+| U2 | ESP-12F module | 1528-1438-ND | Plugs in; removable |
 
 ### Steps
 
@@ -467,9 +469,9 @@ The full pinout is in the
 
 ### Parts
 
-| Ref | Part | Notes |
-|---|---|---|
-| J6 | 2×10 pin header, 2.54 mm | Long pins up |
+| Ref | Part | Digi-Key part number | Notes |
+|---|---|---|---|
+| J6 | 2×10 pin header, 2.54 mm | S2011EC-10-ND | Long pins up |
 
 ### Steps
 
