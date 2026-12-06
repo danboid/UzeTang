@@ -103,7 +103,7 @@ it to the Tang Nano 20K.
 | C1, C2 | 100 nF ceramic (`104`) | 478-3192-ND | Controller port supply |
 | C5 | 220 µF electrolytic | 1572-1696-ND | 5 V supply; mind the polarity |
 | J1, J2 | SNES controller socket, straight pins | – (AliExpress, as for the Uzebox) | Same sockets as the Uzebox |
-| U1 | 2 × 1×20 female header, 2.54 mm | S6104-ND | Sockets for the Tang Nano 20K |
+| U1 | 2 × 1×20 female header, 2.54 mm | S7018-ND | Sockets for the Tang Nano 20K |
 | – | Sipeed Tang Nano 20K | – (Sipeed / AliExpress) | With its male pin headers soldered |
 
 Both ports are fitted in this stage. They are the same circuit, and testing

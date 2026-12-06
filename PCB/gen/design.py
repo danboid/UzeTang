@@ -82,7 +82,7 @@ PARTS = [
     # ---- Tang Nano 20K: HDMI end at the back edge, USB-C towards the front
     dict(ref="U1", value="Tang Nano 20K", fp=f"{LIB}:TangNano20K", x=30.0, y=51.0,
          rot=180, pads=TANG, sym="TangNano20K",
-         dk="S6104-ND", dkqty=2, mpn="Sullins PPTC201LFBN-RC (1x20 female header)",
+         dk="S7018-ND", dkqty=2, mpn="Sullins PPTC201LFBN-RC (1x20 female header)",
          note="Sipeed Tang Nano 20K, plugged into two 1x20 female headers"),
     # ---- Uzebox positions: SNES ports, buttons, LED, SD socket, ESP-12
     dict(ref="J1", value="SNES P1", fp=f"{LIB}:SNES_CONNECTOR", x=21.59, y=0.0, rot=0,

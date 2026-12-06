@@ -9,7 +9,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
                    "UzeTang-Board-BOM-DigiKey.xlsx")
 # (Digi-Key PN, qty, description, references, notes)
 CORE = [
-    ("S6104-ND", 2, "CONN HDR 20POS 0.1\" FEMALE TH (Sullins PPTC201LFBN-RC)", "U1",
+    ("S7018-ND", 2, "CONN HDR 20POS 0.1\" FEMALE TH (Sullins PPTC201LFBN-RC)", "U1",
      "Two 1x20 sockets for the Tang Nano 20K, so the module stays removable"),
     ("2223-TS02-66-43-BK-100-LCR-D-ND", 2, "6MM LIGHT TOUCH SWITCH 100GF", "SW1, SW2",
      "RESET and USER buttons, same switch and position as the Uzebox"),
