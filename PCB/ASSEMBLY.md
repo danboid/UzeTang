@@ -127,6 +127,9 @@ them together takes no longer than testing one.
    SNES connector pads before you position the connectors for soldering. This
    helps the solder stick to the pads.
 
+   Having a SNES controller connected to the socket whilst soldering will prevent
+   any of the sockets pins getting misaligned by the heat of the soldering iron.
+
    - Line the socket up so each pin is centred on its pad and the socket face
      is square to the board edge.
    - Solder one end pin, check the alignment again from the front and from
