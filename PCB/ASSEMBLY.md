@@ -274,9 +274,11 @@ card out of the Tang's slot.
 Do this first if you can, before the parts around it (see
 [Planning for the SD socket](#planning-for-the-sd-socket)).
 
-1. Put a little flux on J3's pads at the back right of the board.
-2. Place the socket on its outline with its two plastic pegs in the holes,
-   card slot facing the back edge.
+It is recommended that you use a narrow gauge of solder wire, such as 0.3 mm,
+and use a narrow, finely pointed soldering iron tip when soldering the SD socket.
+
+1. Spread a thin layer of flux over the SD socket's pads.
+2. Place the SD socket on its outline. It should gently lock into place.
 3. Tack one corner shield tab, check that every signal pin sits on its pad,
    then solder the opposite shield tab.
 4. Solder the row of signal pins along the front of the socket, one at a time,
