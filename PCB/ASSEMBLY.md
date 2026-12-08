@@ -246,9 +246,11 @@ board's RESET and USER buttons in stage 3.
 ## Stage 3: RESET and USER buttons and the full-size SD socket (optional)
 
 This stage adds the board's full-size SD socket at the back, where the Uzebox
-has it, and the RESET and USER buttons on the front panel. Both buttons reset
-the console, so it doesn't matter which one is easier to reach past the Tang's
-USB-C cable.
+has it, and the RESET and USER buttons. Both buttons reset the console, so it
+doesn't matter which one is easier to reach past the Tang's USB-C cable.
+
+Do not install the RESET button if you want to use a U-shaped male to female
+USB C connector to run a USB cable under the Nano, it will obstruct it.
 
 The board's SD socket and the Tang's micro SD slot share the same signals, so
 **use only one card at a time**: once the board's socket is fitted, take the
