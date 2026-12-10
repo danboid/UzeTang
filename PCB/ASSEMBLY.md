@@ -14,7 +14,7 @@ a finished board.
 |---|---|---|
 | [1](#stage-1-tang-nano-20k-headers-and-both-controller-ports) | Tang Nano 20K headers, both SNES controller ports | Yes |
 | [2](#stage-2-power-led) | Power LED | Yes |
-| [3](#stage-3-reset-and-user-buttons-and-the-full-size-sd-socket-optional) | RESET and USER buttons, full-size SD socket | Optional |
+| [3](#stage-3-reset-and-user-buttons-and-the-full-size-sd-socket-optional) | RESET button, full-size SD socket | Optional |
 | [4](#stage-4-mono-audio-out-optional) | Mono analog audio (white RCA jack) | Optional |
 | [5](#stage-5-stereo-audio-out-optional) | Second audio channel (red RCA jack) | Optional |
 | [6](#stage-6-uzenet-esp-12f-optional) | Uzenet (ESP-12F WiFi module) | Optional |
@@ -80,6 +80,8 @@ The full-size SD socket J3 is optional (stage 3), but if you think you will
 ever want it, **solder it first, before stage 1**, while the area around it is
 empty. The instructions are in [stage 3, step 1](#3-1-sd-socket-j3). Its test
 comes at the end of stage 3.
+
+The SD socket is the only SMD component used by the UzeTang PCB.
 
 ### Bitstream
 
@@ -243,14 +245,10 @@ once the board is in a case. To get back to the game menu without them, use
 the usual Uzebox soft reset in game (Start + Select + Y + B), or fit the
 board's RESET and USER buttons in stage 3.
 
-## Stage 3: RESET and USER buttons and the full-size SD socket (optional)
+## Stage 3: RESET button and the full-size SD socket (optional)
 
 This stage adds the board's full-size SD socket at the back, where the Uzebox
-has it, and the RESET and USER buttons. Both buttons reset the console, so it
-doesn't matter which one is easier to reach past the Tang's USB-C cable.
-
-Do not install the RESET button if you want to use a U-shaped male to female
-USB C connector to run a USB cable under the Nano, it will obstruct it.
+has it, and the RESET (USER) button. Both buttons reset the console.
 
 The board's SD socket and the Tang's micro SD slot share the same signals, so
 **use only one card at a time**: once the board's socket is fitted, take the
@@ -264,8 +262,8 @@ card out of the Tang's slot.
 | R3, R4, R5, R6 | 10k resistor | 10.0KXBK-ND | SD card pull-ups |
 | C3 | 10 µF electrolytic | P19607CT-ND | SD card supply; mind the polarity |
 | C4 | 100 nF ceramic (`104`) | 478-3192-ND | SD card supply |
-| R7, R8 | 10k resistor | 10.0KXBK-ND | Button pull-downs |
-| SW1, SW2 | 6 mm tactile switch | 2223-TS02-66-43-BK-100-LCR-D-ND | RESET (left) and USER (right) |
+| R8 | 10k resistor | 10.0KXBK-ND | Button pull-down |
+| SW2 | 6 mm tactile switch | 2223-TS02-66-43-BK-100-LCR-D-ND | USER (right) |
 
 ### Steps
 
@@ -290,11 +288,10 @@ and use a narrow, finely pointed soldering iron tip when soldering the SD socket
 
 1. **R3–R6** (10k), the back group of four resistors in a column to the
    right of the Tang, beside the LD1117V33 outline (U3).
-2. **R7 and R8** (10k), running front to back near the left and right edges:
-   R7 to the left of the RESET button, R8 to the right of the USER button.
+2. **R8** (10k), R8 is to the right of the USER button.
 3. **C4** (100 nF), next to the SD socket.
 4. **C3** (10 µF), next to C4. Long leg in the square pad by the `+`.
-5. **SW1 (RESET)** and **SW2 (USER)**. Either way round that the pins fit is
+5. **SW2 (USER)**. Either way round that the pins fit is
    correct; press them in until they sit flat on the board.
 
 ### Test 3: board SD socket and buttons
@@ -307,7 +304,6 @@ and use a narrow, finely pointed soldering iron tip when soldering the SD socket
    card. LED0 on the Tang flickers while the card is read.
 4. **RESET:** start a game, then press RESET. The game should restart. Hold
    any controller button while pressing RESET to get back to the menu.
-5. **USER:** repeat step 4 with the USER button. It does the same as RESET.
 
 **If it fails:**
 
