@@ -176,30 +176,14 @@ with a test after each. In short:
 8. EXT header (optional): J6, long pins up, square pad (pin 1) at the front
    left.
 
-### Fitting the case
+### 3D printed enclosure
 
-The case's back wall was built for the Uzebox's DC jack, mini-DIN and RCA
-jacks. Cut or redesign the rear openings for:
+It may be possible to use the official 3D printed Uzebox case with the UzeTang
+if you solder the Nano directly into the PCB without using the headers.
 
-- the Tang Nano 20K's **HDMI socket**, centred about 30 mm from the board's
-  left edge. Its height depends on the headers: with standard 8.5 mm female
-  headers the Tang's PCB sits about 11 mm above this board, and the HDMI
-  socket is on top of it. Measure your assembled board before modelling the
-  opening.
-- a panel-mount **USB-C** extension (the Tang's USB-C faces the front inside
-  the case).
-
-If you fit the optional audio jacks, they reuse two of the Uzebox positions:
-
-- the **left jack** (J4, white) is where the Uzebox has its AUDIO jack, so the
-  existing opening fits. It is 0.2 mm to the right of the Uzebox position, to
-  keep its locating peg clear of the Tang module's edge.
-- the **right jack** (J5, red) is centred on the Uzebox DC jack's position
-  (x = 7.62 mm). The DC jack's opening is a different shape, so it may need
-  opening out to fit an RCA barrel.
-
-The SD card slot and all the front-panel openings stay as they are. There is
-about 22 mm of headroom above the PCB, enough for the Tang on 8.5 mm headers.
+It is recommended that you do use the socket header rows for the Nano and so
+if you want a case you can try printing the currently experimental top shell,
+cover and reset button in the enclosure directory.
 
 ## DRC
 
