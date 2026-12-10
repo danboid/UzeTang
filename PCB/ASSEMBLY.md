@@ -14,7 +14,7 @@ a finished board.
 |---|---|---|
 | [1](#stage-1-tang-nano-20k-headers-and-both-controller-ports) | Tang Nano 20K headers, both SNES controller ports | Yes |
 | [2](#stage-2-power-led) | Power LED | Yes |
-| [3](#stage-3-reset-and-user-buttons-and-the-full-size-sd-socket-optional) | RESET button, full-size SD socket | Optional |
+| [3](#stage-3-reset-button-and-the-full-size-sd-socket-optional) | RESET button, full-size SD socket | Optional |
 | [4](#stage-4-mono-audio-out-optional) | Mono analog audio (white RCA jack) | Optional |
 | [5](#stage-5-stereo-audio-out-optional) | Second audio channel (red RCA jack) | Optional |
 | [6](#stage-6-uzenet-esp-12f-optional) | Uzenet (ESP-12F WiFi module) | Optional |
@@ -243,12 +243,13 @@ Tang's own micro SD slot.
 The Tang's S1 and S2 buttons reset the console, but they are hard to reach
 once the board is in a case. To get back to the game menu without them, use
 the usual Uzebox soft reset in game (Start + Select + Y + B), or fit the
-board's RESET and USER buttons in stage 3.
+board's USER button, which resets the console, in stage 3.
 
 ## Stage 3: RESET button and the full-size SD socket (optional)
 
 This stage adds the board's full-size SD socket at the back, where the Uzebox
-has it, and the RESET (USER) button. Both buttons reset the console.
+has it, and the USER button (SW2), which resets the console. The RESET button
+(SW1) is left unfitted, because there is no room for it in the case.
 
 The board's SD socket and the Tang's micro SD slot share the same signals, so
 **use only one card at a time**: once the board's socket is fitted, take the
@@ -309,9 +310,9 @@ and use a narrow, finely pointed soldering iron tip when soldering the SD socket
 
 - **"No card" or an empty menu:** check that the Tang's own slot is empty,
   then J3's signal pins for bridges and dry joints, then R3–R6.
-- **A button does nothing:** check its pull-down (R7 for RESET, R8 for USER).
-  With the power on, Tang pin 71 (RESET) or 72 (USER) should read about 0 V
-  to GND when the button is released and 3.3 V when it is pressed.
+- **The USER button does nothing:** check its pull-down, R8. With the power
+  on, Tang pin 72 should read about 0 V to GND when the button is released
+  and 3.3 V when it is pressed.
 
 ## Stage 4: mono audio out (optional)
 
