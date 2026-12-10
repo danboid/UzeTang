@@ -45,11 +45,12 @@ See [this forum topic](https://uzebox.org/forums/viewtopic.php?t=11951) for disc
 
 Pins 17–20 (SNESTang's DualShock 2 adapter) are left unused.
 
-The same bitstream also drives the [UzeTang Board](PCB/README.md): its RESET
-and USER buttons (pins 71 / 72) reset the console like S1 / S2, its full-size
-SD socket (pins 73–77, 86) shares the SPI signals with the micro SD slot (use
-one card at a time), and the ESP-12F and analog audio pins above go to its
-Uzenet socket and RCA jacks.
+The same bitstream also drives the [UzeTang Board](PCB/README.md): its USER
+button (pin 72) resets the console like S1 / S2, its full-size SD socket
+(CLK 73, CMD 74, CS 76, DAT0 54) shares the SPI signals with the micro SD slot
+(use one card at a time), and the ESP-12F and analog audio pins above go to its
+Uzenet socket and RCA jacks. These are the v1.1 board's pins; for v1.0
+boards, see [v1.0 boards](PCB/README.md#v10-boards).
 
 ## Using it
 

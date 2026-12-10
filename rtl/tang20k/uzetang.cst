@@ -1,6 +1,6 @@
 // UzeTang - Uzebox for the Sipeed Tang Nano 20K
 // Pin assignments follow SNESTang's nano20k.cst (HDMI, SD, SNES pads).
-// The same bitstream also drives the UzeTang Board: its RESET / USER buttons,
+// The same bitstream also drives the UzeTang Board: its USER button,
 // full-size SD socket, ESP-12F (Uzenet) and RCA audio pins are included.
 
 IO_LOC "sys_clk" 4;
@@ -11,10 +11,9 @@ IO_LOC "s1" 88;
 IO_PORT "s1" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
 IO_LOC "s2" 87;
 IO_PORT "s2" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
-// UzeTang Board buttons RESET / USER (high when pressed; 10k pull-downs on
-// the board, internal pull-downs for a bare Tang)
-IO_LOC "btn_reset" 71;
-IO_PORT "btn_reset" IO_TYPE=LVCMOS33 PULL_MODE=DOWN BANK_VCCIO=3.3;
+// UzeTang Board USER button (high when pressed; 10k pull-down on the board,
+// internal pull-down for a bare Tang). The board's RESET position (pin 71)
+// is not used: pin 71 is also one of the BL616's SPI lines to the FPGA.
 IO_LOC "btn_user" 72;
 IO_PORT "btn_user" IO_TYPE=LVCMOS33 PULL_MODE=DOWN BANK_VCCIO=3.3;
 
@@ -68,16 +67,15 @@ IO_PORT "sd_dat3" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
 
 // UzeTang Board full-size SD socket, SPI mode (10k pull-ups on DAT0-DAT3 on
 // the board). It shares the SPI signals with the micro SD slot: use one card.
+// DAT0 is on pin 54, as on the v1.1 board (pin 75, which the v1.0 board used,
+// is the BL616's boot strap: a pull-up on it stops the Tang being flashed).
+// DAT1 (pin 77) and DAT2 are left to the board's pull-ups.
 IO_LOC "bsd_clk" 73;
 IO_PORT "bsd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 IO_LOC "bsd_cmd" 74;
 IO_PORT "bsd_cmd" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
-IO_LOC "bsd_dat0" 75;
+IO_LOC "bsd_dat0" 54;
 IO_PORT "bsd_dat0" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
-IO_LOC "bsd_dat1" 77;
-IO_PORT "bsd_dat1" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
-IO_LOC "bsd_dat2" 86;
-IO_PORT "bsd_dat2" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
 IO_LOC "bsd_dat3" 76;
 IO_PORT "bsd_dat3" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
 

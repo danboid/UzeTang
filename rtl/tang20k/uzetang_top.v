@@ -11,7 +11,7 @@
 //           speed matches the 59.94 Hz HDMI output)
 //
 //  One bitstream serves a bare Tang Nano 20K and the UzeTang Board:
-//  Buttons: the Tang's S1 and S2 and the board's RESET and USER all reset
+//  Buttons: the Tang's S1 and S2 and the board's USER button all reset
 //  the console (hold a pad button while releasing one to enter the
 //  Bootloader5 game selector).
 //  Controllers: SNES pads wired as for SNESTang (latch / clock / data).
@@ -27,7 +27,6 @@ module uzetang_top (
     input  wire        sys_clk,        // 27 MHz
     input  wire        s1,             // Tang button S1 (high when pressed)
     input  wire        s2,             // Tang button S2 (high when pressed)
-    input  wire        btn_reset,      // UzeTang Board RESET (high when pressed)
     input  wire        btn_user,       // UzeTang Board USER (high when pressed)
 
     // HDMI
@@ -54,8 +53,6 @@ module uzetang_top (
     output wire        bsd_cmd,
     input  wire        bsd_dat0,
     output wire        bsd_dat3,
-    output wire        bsd_dat1,
-    output wire        bsd_dat2,
 
     // SNES controllers
     output wire        joy1_strb,
@@ -143,7 +140,7 @@ module uzetang_top (
     reg [19:0] rst_cnt = 20'd0;
     reg        rst_cpu = 1'b1;
     always @(posedge clk_cpu) begin
-        s1_s <= {s1_s[1:0], s1 | btn_reset};
+        s1_s <= {s1_s[1:0], s1};
         s2_s <= {s2_s[1:0], s2 | btn_user};
         if (!lock_a || !lock_b || s1_s[2] || s2_s[2]) begin
             rst_cnt <= 20'd0;
@@ -246,8 +243,8 @@ module uzetang_top (
     assign bsd_clk  = sd_clk;
     assign bsd_cmd  = sd_cmd;
     assign bsd_dat3 = sd_cs_n;
-    assign bsd_dat1 = 1'b1;
-    assign bsd_dat2 = 1'b1;
+    // DAT1 / DAT2 only need the board's pull-ups (R5 / R6) in SPI mode, so
+    // they are not driven: pin 86 is also the BL616's SPI chip select
     assign uart_txd = esp_rxd;
     assign ext_txd  = esp_rxd;
 

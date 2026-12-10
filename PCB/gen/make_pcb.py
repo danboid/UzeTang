@@ -124,7 +124,7 @@ def place():
         x, y = D.to_kicad(p["x"], p["y"])
         fp.SetPosition(vec(x, y))
         fp.SetOrientationDegrees(p.get("rot", 0))
-        if p["ref"] in ("J1", "J2", "SW1", "SW2", "J4", "J5"):
+        if p["ref"] in ("J1", "J2", "SW2", "J4", "J5"):
             # the SNES P1/P2 and RESET/USER labels say what these are
             fp.Reference().SetVisible(False)
         if p["ref"] in ("R2", "R9"):

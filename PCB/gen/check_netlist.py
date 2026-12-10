@@ -7,8 +7,9 @@ subprocess.run(["kicad-cli", "sch", "export", "netlist", "-o", "/tmp/uzetang.net
                 os.path.join(P, "UzeTang-Board.kicad_sch")], check=True, capture_output=True)
 t = open("/tmp/uzetang.net").read()
 sch = {}
-for m in re.finditer(r'\(net \(code "?\d+"?\) \(name "([^"]*)"\)(.*?)(?=\(net \(code|\Z)', t, re.S):
-    for r, p in re.findall(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"\)', m.group(2)):
+# KiCad 7 writes each node on one line; KiCad 10 spreads them over several
+for m in re.finditer(r'\(net\s+\(code "?\d+"?\)\s+\(name "([^"]*)"\)(.*?)(?=\(net\s+\(code|\Z)', t, re.S):
+    for r, p in re.findall(r'\(node\s+\(ref "([^"]+)"\)\s+\(pin "([^"]+)"\)', m.group(2)):
         sch[(r, p)] = m.group(1).lstrip("/")
 b = pcbnew.LoadBoard(os.path.join(P, "UzeTang-Board.kicad_pcb"))
 bad = n = 0

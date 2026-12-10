@@ -1,10 +1,13 @@
-# UzeTang Board v1.0 assembly guide
+# UzeTang Board v1.1 assembly guide
 
 > **Draft.** Nobody has built a UzeTang PCB yet, so this guide is untested.
 > Every step comes from the board design, not from a real build. If you build
 > one, please report anything that is wrong or unclear on the
 > [UzeTang forum topic](https://uzebox.org/forums/viewtopic.php?t=11951) so
 > this guide can be corrected.
+
+This guide is for the v1.1 board; the version is printed on the front, next
+to R8. For v1.0 boards, see [v1.0 boards](README.md#v10-boards).
 
 This guide builds the board in stages. Each stage ends with a test, so a
 fault shows up in the few parts you have just fitted rather than somewhere in
@@ -14,7 +17,7 @@ a finished board.
 |---|---|---|
 | [1](#stage-1-tang-nano-20k-headers-and-both-controller-ports) | Tang Nano 20K headers, both SNES controller ports | Yes |
 | [2](#stage-2-power-led) | Power LED | Yes |
-| [3](#stage-3-reset-button-and-the-full-size-sd-socket-optional) | RESET button, full-size SD socket | Optional |
+| [3](#stage-3-user-button-and-the-full-size-sd-socket-optional) | USER button, full-size SD socket | Optional |
 | [4](#stage-4-mono-audio-out-optional) | Mono analog audio (white RCA jack) | Optional |
 | [5](#stage-5-stereo-audio-out-optional) | Second audio channel (red RCA jack) | Optional |
 | [6](#stage-6-uzenet-esp-12f-optional) | Uzenet (ESP-12F WiFi module) | Optional |
@@ -245,11 +248,10 @@ once the board is in a case. To get back to the game menu without them, use
 the usual Uzebox soft reset in game (Start + Select + Y + B), or fit the
 board's USER button, which resets the console, in stage 3.
 
-## Stage 3: RESET button and the full-size SD socket (optional)
+## Stage 3: USER button and the full-size SD socket (optional)
 
 This stage adds the board's full-size SD socket at the back, where the Uzebox
-has it, and the USER button (SW2), which resets the console. The RESET button
-(SW1) is left unfitted, because there is no room for it in the case.
+has it, and the USER button (SW2), which resets the console.
 
 The board's SD socket and the Tang's micro SD slot share the same signals, so
 **use only one card at a time**: once the board's socket is fitted, take the
@@ -303,13 +305,19 @@ and use a narrow, finely pointed soldering iron tip when soldering the SD socket
    the board's SD socket, from the back.
 3. Power on. **Passed so far** if Bootloader5's menu lists the files on the
    card. LED0 on the Tang flickers while the card is read.
-4. **RESET:** start a game, then press RESET. The game should restart. Hold
-   any controller button while pressing RESET to get back to the menu.
+4. **USER:** start a game, then press USER. The game should restart. Hold
+   any controller button while pressing USER to get back to the menu.
 
 **If it fails:**
 
 - **"No card" or an empty menu:** check that the Tang's own slot is empty,
-  then J3's signal pins for bridges and dry joints, then R3–R6.
+  then J3's signal pins for
+  bridges and dry joints, then R3–R6.
+- **The Tang can't be flashed while it is on the board** (openFPGALoader says
+  `unable to open ftdi device`, and `lsusb` shows `Bouffalo CDC DEMO`): Tang
+  pin 75 is being pulled high. The board leaves it unconnected, so look for a
+  solder bridge between the right-hand socket's pin 75 and its neighbours, 74
+  and 85.
 - **The USER button does nothing:** check its pull-down, R8. With the power
   on, Tang pin 72 should read about 0 V to GND when the button is released
   and 3.3 V when it is pressed.
@@ -479,8 +487,8 @@ The full pinout is in the
 
 ### Steps
 
-1. Fit J6 on its outline in front of the Tang, between the RESET and USER
-   buttons, with the long pins pointing up. Pin 1 is the square pad, at the
+1. Fit J6 on its outline in front of the Tang, to the left of the USER
+   button, with the long pins pointing up. Pin 1 is the square pad, at the
    front left.
 2. Solder one pin at each end, check the header is square to the board, then
    solder the rest.
@@ -507,4 +515,4 @@ first, so only one device sends to the console). All the signal pins are
   their silkscreen circles.
 - The Uzebox case needs openings for the Tang's HDMI socket and a USB-C
   extension at the back, and the red RCA jack's position may need opening out.
-  See [Fitting the case](README.md#fitting-the-case) in the board README.
+  See [3D printed enclosure](README.md#3d-printed-enclosure) in the board README.

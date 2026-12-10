@@ -1,4 +1,4 @@
-# UzeTang Board v1.0
+# UzeTang Board v1.1
 
 A carrier PCB that turns a Sipeed **Tang Nano 20K** into a boxed console for
 [UzeTang](https://github.com/danboid/UzeTang) and SNESTang, in the
@@ -10,12 +10,13 @@ A carrier PCB that turns a Sipeed **Tang Nano 20K** into a boxed console for
   M3 holes at (3, 3), (97, 3) and (55.14, 71.15), the two light-pipe holes and
   the four rubber-foot positions. The corners are rounded to a 3 mm radius,
   centred on the front mounting holes.
-- **Same front panel:** both SNES sockets, the RESET and USER buttons and the
-  power LED sit exactly where the Uzebox has them, so the case's button caps
-  and light pipe line up.
+- **Same front panel:** both SNES sockets, the USER button and the power LED
+  sit exactly where the Uzebox has them, so the case's button cap and light
+  pipe line up. (v1.0 boards also have an unfitted RESET button position.)
 - **Same SD socket in the same place** (Würth 693063020911 at (83.82, 52.07),
-  card in from the back), wired with all six SD lines so SNESTang can use 4-bit
-  SD mode as well as UzeTang's SPI mode.
+  card in from the back), wired for SPI mode (UzeTang) and 1-bit SD mode. DAT1
+  and DAT2 only have pull-ups on v1.1: DAT2's old Tang pin (86) is one of the
+  BL616 lines (see [Board versions](#board-versions)).
 - **Tang Nano 20K on two 1×20 female headers**, rotated so that its **HDMI
   socket faces the back of the case** (it overhangs the rear edge by about
   2 mm). Its USB-C faces the front, inside the case: use a short USB-C
@@ -39,12 +40,12 @@ front-left corner, y towards the back.
 
 | File | What it is |
 |---|---|
-| `UzeTang-Board.kicad_pro` / `.kicad_pcb` / `.kicad_sch` | KiCad 7 project (opens in KiCad 7 and later) |
+| `UzeTang-Board.kicad_pro` / `.kicad_pcb` / `.kicad_sch` | KiCad project. The board is saved by KiCad 10, so open the project in KiCad 10 or later |
 | `UzeTang-Board.pretty/`, `UzeTang-Board.kicad_sym` | Project footprint and symbol libraries (referenced by `fp-lib-table` / `sym-lib-table`) |
 | `UzeTang-Board.kicad_dru` | Custom design rules (see *DRC* below) |
 | `ASSEMBLY.md` | Assembly guide, in stages with a test after each |
 | `bom/UzeTang-Board-BOM-DigiKey.xlsx` | Digi-Key BOM; set the number of boards in F3 |
-| `gerbers/` | Gerbers and drill file, ready to upload to a PCB fab |
+| `gerbers/`, `UzeTang-v1.1-gerbers.zip` | v1.1 gerbers and drill files, ready to upload to a PCB fab (the zip holds the same files) |
 | `docs/` | Renders of the copper layers, silkscreen and schematic |
 | `gen/` | Scripts that generate everything (see *Regenerating*) |
 
@@ -54,28 +55,89 @@ front-left corner, y towards the back.
 |---|---|---|
 | SNES P1 latch / clock / data | 28 / 27 / 25 | Same as SNESTang and UzeTang; 4.7k pull-up on data |
 | SNES P2 latch / clock / data | 29 / 26 / 30 | Same as SNESTang and UzeTang; 4.7k pull-up on data |
-| SD CLK / CMD / DAT0 / DAT1 / DAT2 / DAT3 | 73 / 74 / 75 / 77 / 86 / 76 | 10k pull-ups on DAT0-DAT3 |
-| RESET button | 71 | Active high, 10k pull-down (like the Tang's S1) |
+| SD CLK / CMD / DAT3 (CS) | 73 / 74 / 76 | 10k pull-up on DAT3 |
+| SD DAT0 (MISO) | 54 | 10k pull-up (R3). The v1.0 PCB wires it to 75 instead: see [v1.0 boards](#v10-boards) |
+| SD DAT1 | 77 | 10k pull-up (R5); UzeTang leaves this pin alone |
+| SD DAT2 | - | 10k pull-up (R6) only. The v1.0 PCB also wires it to 86 |
+| Not connected | 71, 75, 86 | Shared with the Tang's BL616 (see [Board versions](#board-versions)). v1.0 used 71 for an unfitted RESET button |
 | USER button | 72 | Active high, 10k pull-down (like the Tang's S2) |
 | ESP-12F RXD (FPGA TX) / TXD (FPGA RX) | 48 / 49 | AVR USART0 TXD / RXD |
 | ESP-12F RST | 31 | AVR PD3, as on the Uzebox; also pulled up to the ESP's 3.3 V |
 | Power LED | - | From the Tang's 3.3 V through 330 Ω |
 | Audio left / right (1-bit DAC) | 52 / 53 | Through the filters to J4 / J5 (optional) |
-| EXT header (J6) | 15-20, 41, 42, 51, 54, 55, 56, 79, 80, 85 | Every other Tang I/O; see below |
+| EXT header (J6) | 15-20, 41, 42, 51, 54, 55, 56, 79, 80, 85 | Every other Tang I/O; see below. J6 pin 12 (Tang pin 54) carries SD DAT0 |
 
 SNES pads and the SD card run from the Tang's 3.3 V pins.
 
 ## Firmware changes
 
-- **UzeTang:** no changes. The same bitstream (`uzetang.fs`, `uzetang-oss.fs`)
-  runs on a bare Tang Nano 20K and on this board: `rtl/tang20k/uzetang.cst`
-  holds both sets of pins. The board's RESET and USER buttons both reset the
-  console, like the Tang's S1 and S2. The board's SD socket and the Tang's
-  micro SD slot share the SPI signals, so use one card at a time. The ESP-12F
-  is wired to the AVR's USART0 and PD3 (ESP reset), as on the Uzebox.
-- **SNESTang:** in `nano20k.cst`, move the two buttons to 71 / 72 and the SD
-  lines to the pins in the table above. Both stay active high, as on the
-  Tang's own buttons.
+- **UzeTang:** the same bitstream (`uzetang.fs`, `uzetang-oss.fs`) runs on a
+  bare Tang Nano 20K and on this board: `rtl/tang20k/uzetang.cst` holds both
+  sets of pins. The board's USER button resets the console, like the Tang's S1
+  and S2. The board's SD socket and the Tang's micro SD slot share the SPI
+  signals, so use one card at a time. The ESP-12F is wired to the AVR's USART0
+  and PD3 (ESP reset), as on the Uzebox. UzeTang reads the SD socket's DAT0 on
+  pin 54, where the v1.1 board wires it.
+- **SNESTang:** in `nano20k.cst`, move the USER button to 72 and the SD lines
+  to the pins in the table above, with DAT0 on 54. SNESTang only drives DAT1
+  and DAT2 high, so it doesn't need a pin for DAT2; R6 pulls it high. The
+  button stays active high, as on
+  the Tang's own buttons. Don't use pins 71, 75 or 86: they are also wired to
+  the Tang's BL616.
+
+## Board versions
+
+The version is printed on the front, next to R8, and on the back.
+
+- **v1.1:** SD DAT0 is on Tang pin 54 (also J6 pin 12), and the board leaves
+  Tang pins 71, 75 and 86 unconnected. There is no RESET button (SW1) or R7:
+  the USER button resets the console.
+- **v1.0:** SD DAT0 is on Tang pin 75 and DAT2 on 86, and there are pads for
+  an unfitted RESET button (SW1, R7) on pin 71. See [v1.0 boards](#v10-boards).
+
+## v1.0 boards
+
+Several Tang Nano 20K header pins are also wired, on the Tang itself, to the
+BL616 chip that programs the FPGA over USB: 13, 71, 75, 76 and 86. Pin 75 is
+the one that matters. The BL616 checks it when it powers up, and if it is
+pulled high it starts in its own firmware-update mode instead of as the FPGA
+programmer: `lsusb` shows `349b:6160 Bouffalo CDC DEMO` instead of
+`0403:6010`, and openFPGALoader fails with `unable to open ftdi device`.
+
+The v1.0 board wires pin 75 to the SD socket's DAT0, with R3 (10k) pulling it
+up. So once R3 is fitted, the Tang can't be flashed while it is on the board.
+Pins 76 and 86 have pull-ups too (R4, R6), but they don't affect the BL616.
+
+UzeTang reads the SD socket's DAT0 on pin 54, where v1.1 wires it, so on an
+unchanged v1.0 board the board's SD socket doesn't work; the Tang's own micro
+SD slot does. There are two ways to use a v1.0 board:
+
+- **As it is:** take the Tang off the board to flash it, and use the Tang's
+  micro SD slot (leave the board's SD socket empty).
+- **With a one-wire fix,** which makes it work like v1.1: the Tang can be
+  flashed on the board and the board's SD socket works.
+
+The fix takes the Tang's pin 75 off the board and moves DAT0 to pin 54:
+
+1. Take the Tang off the board. Pin 75 is the third pin from the front
+   (USB-C) end of the **right-hand** Tang socket. Desolder that one socket pin
+   (solder sucker or wick) and push its contact out of the plastic, so the
+   Tang's pin 75 no longer touches the board. The board's pad stays connected
+   to DAT0, R3 and the SD socket. On a board still being built, pull the
+   contact out of the header before soldering it.
+2. On the underside, solder a short insulated wire from that empty pin 75 pad
+   to socket pin 54: the eighth pin from the front end of the **left-hand**
+   Tang socket.
+3. Flash a current UzeTang bitstream (the same one v1.1 uses).
+
+Check: with the Tang on the board, `lsusb` shows `0403:6010` and the Tang can
+be flashed; a card in the board's SD socket loads.
+
+After the fix, J6 pin 12 (Tang pin 54) carries SD DAT0, as on v1.1: don't use it for
+anything else. Pin 71 (the unfitted RESET button, R7) is another BL616 line,
+which is one more reason to leave SW1 and R7 out; UzeTang no longer reads it.
+Pins 76 (SD CS) and 86 (DAT2) stay as they are: pull-ups on them were tested
+and don't affect the BL616, and UzeTang no longer drives pin 86.
 
 ## Analog audio (optional)
 
@@ -114,7 +176,7 @@ pad) is at the front left; odd pins are in the front row.
 | 5 | Tang pin 17 | 6 | Tang pin 18 |
 | 7 | Tang pin 19 | 8 | Tang pin 20 |
 | 9 | Tang pin 41: **UART TX** (out) | 10 | Tang pin 42: **UART RX** (in) |
-| 11 | Tang pin 51 | 12 | Tang pin 54 |
+| 11 | Tang pin 51 | 12 | Tang pin 54: **SD DAT0** (v1.0: after the fix) |
 | 13 | Tang pin 55 | 14 | Tang pin 56 |
 | 15 | Tang pin 79 | 16 | Tang pin 80 |
 | 17 | Tang pin 85 | 18 | GND |
@@ -158,7 +220,7 @@ with a test after each. In short:
 
 1. Order the PCB from the files in `gerbers/` (2 layers, 1.6 mm, any colour).
 2. Solder the SD socket first (it is the only SMD part), then the low parts:
-   resistors, ceramic capacitors, LED, buttons, then the taller parts.
+   resistors, ceramic capacitors, LED, USER button, then the taller parts.
 3. Fit the two 1×20 female headers for the Tang Nano 20K. Plug the Tang in
    while soldering them so they stay straight. Mind the orientation: the
    silkscreen shows where the HDMI and USB-C ends go, and the HDMI end goes to
@@ -199,7 +261,11 @@ Run DRC in KiCad's PCB editor. Expected results:
 
 The board, schematic and BOM are generated from `gen/design.py`, which holds
 the part list, positions and nets. You can edit the KiCad files by hand, or
-change `design.py` and regenerate:
+change `design.py` and regenerate. Since v1.0 the board has been edited by
+hand in KiCad 10 (silkscreen, logo and the v1.1 changes), and `route.sh`
+would rebuild it from scratch and lose those edits, so now only use it to
+start a new layout. `make_sch.py` and `check_netlist.py` run with KiCad 10's
+Python module too, and rebuild the schematic from the current board:
 
 ```sh
 # KiCad 7 (pcbnew Python module), Java 17+, Freerouting 1.9 and xvfb-run

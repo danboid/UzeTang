@@ -30,9 +30,8 @@ TANG = {
     "3V3_1": "+3V3", "3V3_2": "+3V3",
     "28": "SNES1_LATCH", "27": "SNES1_CLK", "25": "SNES1_DATA",
     "29": "SNES2_LATCH", "26": "SNES2_CLK", "30": "SNES2_DATA",
-    "73": "SD_CLK", "74": "SD_CMD", "75": "SD_DAT0", "76": "SD_DAT3",
-    "77": "SD_DAT1", "86": "SD_DAT2",
-    "71": "BTN_RESET", "72": "BTN_USER",
+    "73": "SD_CLK", "74": "SD_CMD", "76": "SD_DAT3", "77": "SD_DAT1",
+    "72": "BTN_USER",
     "48": "ESP_RXD", "49": "ESP_TXD", "31": "ESP_RST",
     "52": "AUDIO_L_DAC", "53": "AUDIO_R_DAC",
 }
@@ -45,6 +44,10 @@ for _p in EXT_PINS:
 EXT_HEADER = {"1": "+3V3", "2": "+5V", "18": "GND", "19": "GND", "20": "GND"}
 for _i, _p in enumerate(EXT_PINS):
     EXT_HEADER[str(3 + _i)] = f"EXT_{_p}"
+# v1.1: SD DAT0 is on pin 54, which J6 pin 12 also carries. Pins 71, 75 and
+# 86 are shared with the Tang's BL616 debugger chip (75 is its boot strap, so
+# a pull-up there stops the Tang being flashed) and are left unconnected.
+TANG["54"] = EXT_HEADER["12"] = "SD_DAT0"
 
 
 def snes(n):
@@ -91,9 +94,6 @@ PARTS = [
     dict(ref="J2", value="SNES P2", fp=f"{LIB}:SNES_CONNECTOR", x=76.2, y=0.0, rot=0,
          pads=snes(2), sym="SNES", dk=None,
          note="SNES controller socket, straight-pin version, as Uzebox (AliExpress)"),
-    dict(ref="SW1", value="RESET", fp=f"{LIB}:TACTILE-PTH", x=20.86, y=13.97, rot=0,
-         pads={"1": "BTN_RESET", "2": "BTN_RESET", "3": "+3V3", "4": "+3V3"}, sym="SW4",
-         dk="2223-TS02-66-43-BK-100-LCR-D-ND", mpn="CUI TS02-66-43-BK-100-LCR-D"),
     dict(ref="SW2", value="USER", fp=f"{LIB}:TACTILE-PTH", x=77.47, y=13.97, rot=0,
          pads={"1": "BTN_USER", "2": "BTN_USER", "3": "+3V3", "4": "+3V3"}, sym="SW4",
          dk="2223-TS02-66-43-BK-100-LCR-D-ND", mpn="CUI TS02-66-43-BK-100-LCR-D"),
@@ -145,7 +145,6 @@ PARTS = [
     R("R4", "10k", "+3V3", "SD_DAT3", 46.0, 47.5, 0, DK_10K, "SD DAT3 (CS) pull-up"),
     R("R5", "10k", "+3V3", "SD_DAT1", 46.0, 51.0, 0, DK_10K, "SD DAT1 pull-up"),
     R("R6", "10k", "+3V3", "SD_DAT2", 46.0, 54.5, 0, DK_10K, "SD DAT2 pull-up"),
-    R("R7", "10k", "GND", "BTN_RESET", 9.0, 12.0, 90, DK_10K, "RESET button pull-down (active high, like the Tang's S1)"),
     R("R8", "10k", "GND", "BTN_USER", 92.0, 8.0, 90, DK_10K, "USER button pull-down (active high, like the Tang's S2)"),
     R("R9", "330", "+3V3", "LED_A", 44.5, 12.0, 0, DK_330, "Power LED"),
     R("R10", "10k", "+3V3_ESP", "ESP_EN", 46.0, 23.0, 0, DK_10K, "ESP EN pull-up", ),
