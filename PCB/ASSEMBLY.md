@@ -1,15 +1,8 @@
 # UzeTang Board v1.1 assembly guide
 
-> **Draft.** Nobody has built a UzeTang PCB yet, so this guide is untested.
-> Every step comes from the board design, not from a real build. If you build
-> one, please report anything that is wrong or unclear on the
-> [UzeTang forum topic](https://uzebox.org/forums/viewtopic.php?t=11951) so
-> this guide can be corrected.
+This guide is for the UzeTang v1.1 board. For v1.0 boards, see [v1.0 boards](README.md#v10-boards).
 
-This guide is for the v1.1 board; the version is printed on the front, next
-to R8. For v1.0 boards, see [v1.0 boards](README.md#v10-boards).
-
-This guide builds the board in stages. Each stage ends with a test, so a
+This guide builds the UzeTang in stages. Each stage ends with a test, so a
 fault shows up in the few parts you have just fitted rather than somewhere in
 a finished board.
 
@@ -29,11 +22,10 @@ slot and sends sound over HDMI. Stop there if that is all you need; the other
 stages are independent of each other and can be added later.
 
 Each stage's parts table gives the Digi-Key part numbers. The full list, with
-quantities, is in
-[`bom/UzeTang-Board-BOM-DigiKey.xlsx`](bom/UzeTang-Board-BOM-DigiKey.xlsx),
-grouped the same way; it can be pasted straight into Digi-Key's BOM Manager.
-Part numbers can be superseded, so check stock before ordering. Board details, pin assignments and case notes are in
-the [board README](README.md).
+quantities, is in [`bom/UzeTang-Board-BOM-DigiKey.xlsx`](bom/UzeTang-Board-BOM-DigiKey.xlsx),
+grouped the same way; it can be pasted straight into DigiKey's BOM Manager.
+
+Board details, pin assignments and case notes are in the [board README](README.md).
 
 ## Before you start
 
@@ -41,7 +33,7 @@ the [board README](README.md).
 
 - A temperature-controlled soldering iron with a fine tip, solder and flux.
   Flux is a must for the SD socket (stage 3), the board's only surface-mount
-  part.
+  part and also greatly helps for soldering the SNES controller sockets.
 - Side cutters, tweezers and a multimeter.
 - Solder flux.
 - A USB-C cable and a computer with
@@ -171,13 +163,16 @@ continuity:
 ### Test 1: both controller ports
 
 You need a micro SD card formatted as **FAT16** (FAT32 also works) with
-`ControllerTester.uze` on it, and nothing else. Controller Tester is a Uzebox
-demo; prebuilt copies are on the Uzebox wiki's
+`ControllerTester.uze` on it. Controller Tester is a Uzebox
+tool; prebuilt .uze files are on the Uzebox wiki's
 [Controller Tester](https://uzebox.org/wiki/Controller_Tester) page, and its
 source is in the Uzebox repository under `demos/ControllerTester`.
 
 1. Connect the Tang Nano 20K to your computer by USB-C and flash
    `uzetang.fs` or `uzetang-oss.fs`, on or off the board.
+
+   See the [Flashing section of the UzeTang README](../README.md#flashing) for
+   instructions on how to flash the UzeTang bitstream.
 2. Put the micro SD card in **the Tang's own micro SD slot**.
 3. Plug the Tang into the board: HDMI to the back.
 4. Connect HDMI to the TV and plug a SNES controller into each port.
@@ -243,10 +238,8 @@ If it doesn't light, check D1 is the right way round and R9's joints.
 After stage 2 you have a complete minimal UzeTang. It loads games from the
 Tang's own micro SD slot.
 
-The Tang's S1 and S2 buttons reset the console, but they are hard to reach
-once the board is in a case. To get back to the game menu without them, use
-the usual Uzebox soft reset in game (Start + Select + Y + B), or fit the
-board's USER button, which resets the console, in stage 3.
+To get back to the game menu you can use the usual Uzebox soft reset in game
+(Start + Select + Y + B), or fit the board's USER button, which resets the console.
 
 ## Stage 3: USER button and the full-size SD socket (optional)
 
