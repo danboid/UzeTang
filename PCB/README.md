@@ -1,8 +1,8 @@
 # UzeTang Board v1.1
 
 A carrier PCB that turns a Sipeed **Tang Nano 20K** into a boxed console for
-[UzeTang](https://github.com/danboid/UzeTang) and SNESTang, in the
-[Uzebox 3D-printed case](https://github.com/Uzebox/uzebox/tree/master/cad/Enclosures/Uzebox/V2.0).
+[UzeTang](https://github.com/danboid/UzeTang) and SNESTang, NESTang and several
+other UzeTang cores.
 
 ![UzeTang board](UzeTang-PCB.png)
 
@@ -45,6 +45,7 @@ front-left corner, y towards the back.
 | `UzeTang-Board.kicad_dru` | Custom design rules (see *DRC* below) |
 | `ASSEMBLY.md` | Assembly guide, in stages with a test after each |
 | `bom/UzeTang-Board-BOM-DigiKey.xlsx` | Digi-Key BOM; set the number of boards in F3 |
+| `enclosure` | .3mf and openSCAD files for the UzeTang 3D printed enclosure |
 | `gerbers/`, `UzeTang-v1.1-gerbers.zip` | v1.1 gerbers and drill files, ready to upload to a PCB fab (the zip holds the same files) |
 | `docs/` | Renders of the copper layers, silkscreen and schematic |
 | `gen/` | Scripts that generate everything (see *Regenerating*) |
@@ -243,9 +244,11 @@ with a test after each. In short:
 It may be possible to use the official 3D printed Uzebox case with the UzeTang
 if you solder the Nano directly into the PCB without using the headers.
 
-It is recommended that you do use the socket header rows for the Nano and so
-if you want a case you can try printing the currently experimental top shell,
-cover and reset button in the enclosure directory.
+It is recommended that you do use the socket headers for the Nano and so
+if you want a case you can print the .3mf files in the enclosure directory.
+
+This dir also include a USB cradle you glue to the PCB to clamp the USB extension
+cable within the enclosure.
 
 ## DRC
 
