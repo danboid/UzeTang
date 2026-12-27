@@ -22,11 +22,9 @@ FPGA, based on the [Uzebox Omega](https://github.com/danboid/uzebox-omega) desig
 Not implemented yet: DualShock 2 adapters (their pins are kept free) and EEPROM saving
 across power cycles. There are likely other missing features.
 
-There is an experimental UzeTang PCB that fits within the Uzebox 3D printed case but
-it has not been tested at all yet so try it at your own risk.
+The PCB directory contains the KiCAD, gerber files and an assembly guide for the UzeTang PCB.
 
-I don't plan to port it to any other Tang boards but I would like to see it ported
-to the Spectrum Next, MEGA65 and other open source modern retro FPGA based computers.
+The UzeTang PCB can also be used with SNESTang, NESTang and several other cores that support the UzeTang.
 
 See [this forum topic](https://uzebox.org/forums/viewtopic.php?t=11951) for discussion and more information about UzeTang.
 
@@ -98,12 +96,12 @@ cd openFPGALoader && mkdir build && cd build
 cmake .. && make -j$(nproc) && sudo make install
 ```
 
-To use it without `sudo`, install the udev rules (see the install guide) and
-add yourself to the `plugdev` group.
+To use it without `sudo`, you may need to install the udev rules (see the install guide) and
+add yourself to the `plugdev` group but it often works without having to do this.
 
 ### Writing the bitstream
 
-Connect the Tang Nano 20K by USB, then:
+Connect the Tang Nano 20K by USB, then run:
 
 ```
 openFPGALoader -f uzetang.fs
