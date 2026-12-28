@@ -247,8 +247,8 @@ if you solder the Nano directly into the PCB without using the headers.
 It is recommended that you do use the socket headers for the Nano and so
 if you want a case you can print the .3mf files in the enclosure directory.
 
-This dir also include a USB cradle you glue to the PCB to clamp the USB extension
-cable within the enclosure.
+The enclosure directory includes a 3D printable USB cradle to glue to the UzeTang
+PCB to enable USB cables to be inserted and removed using an extension cable.
 
 ## DRC
 
