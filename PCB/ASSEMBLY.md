@@ -504,8 +504,21 @@ first, so only one device sends to the console). All the signal pins are
 
 ## Finishing
 
-- Stick the four rubber feet (BUMP1–BUMP4) on the bottom of the board over
-  their silkscreen circles.
-- The Uzebox case needs openings for the Tang's HDMI socket and a USB-C
-  extension at the back, and the red RCA jack's position may need opening out.
-  See [3D printed enclosure](README.md#3d-printed-enclosure) in the board README.
+The last step of buildng a UzeTang board is to attach the USB cradle.
+If you have a short right angled USB C extension cable you can glue the USB
+cradle beneath the Nano to provide the support required to enable cable insertion.
+
+The cradle should only provide enough of a gap to let the cable beneath it without
+any slack so that there it might provide some relief for the connector when cables
+are removed.
+
+The channel_height (cable gap) in the current cradle .scad file is 1.6 mm but I think
+1.5 mm or 1.45 mm might provide a bit more grip for cable removal relief.
+
+Ensure that you test the extension cable with your UzeTang before you glue the cradle.
+
+<img src="UzeTang-USB-cradle.jpg" alt="UzeTang USB cradle" />
+
+You may wish to print a [3D printed enclosure](README.md#3d-printed-enclosure) to protect your board.
+
+
