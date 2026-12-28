@@ -4,7 +4,7 @@ A carrier PCB that turns a Sipeed **Tang Nano 20K** into a boxed console for
 [UzeTang](https://github.com/danboid/UzeTang) and SNESTang, NESTang and several
 other UzeTang cores.
 
-![UzeTang board](UzeTang-PCB.png)
+![UzeTang board](UzeTang-v1.1-PCB.jpg)
 
 - **Same outline and holes as the Uzebox V5.0 / Omega board:** 100 × 81 mm,
   M3 holes at (3, 3), (97, 3) and (55.14, 71.15), the two light-pipe holes and
@@ -45,7 +45,7 @@ front-left corner, y towards the back.
 | `UzeTang-Board.kicad_dru` | Custom design rules (see *DRC* below) |
 | `ASSEMBLY.md` | Assembly guide, in stages with a test after each |
 | `bom/UzeTang-Board-BOM-DigiKey.xlsx` | Digi-Key BOM; set the number of boards in F3 |
-| `enclosure` | .3mf and openSCAD files for the UzeTang 3D printed enclosure |
+| `enclosure` | Experimental .3mf, .stl and .scad (OpenSCAD) files for the UzeTang 3D printed enclosure and USB cradle |
 | `gerbers/`, `UzeTang-v1.1-gerbers.zip` | v1.1 gerbers and drill files, ready to upload to a PCB fab (the zip holds the same files) |
 | `docs/` | Renders of the copper layers, silkscreen and schematic |
 | `gen/` | Scripts that generate everything (see *Regenerating*) |
