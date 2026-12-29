@@ -164,16 +164,26 @@ module uzetang_top (
     // ------------------------------------------------------------------
     // Controllers
     // ------------------------------------------------------------------
+    // Each port is scanned slowly and its buttons emulated for the AVR. In
+    // direct mode (a SNES mouse, or the Uzebox keyboard adapter on pad 2:
+    // see pad_direct in snes_pad.v) the AVR's own latch and clock drive the
+    // port instead, and its scanner is held in reset.
     wire [15:0] p1_btn, p2_btn;
-    wire        p1_conn, p2_conn;
+    wire        p1_conn, p2_conn, p1_mouse, p2_mouse;
+    wire        s1_latch, s1_clk, s2_latch, s2_clk;
+    wire        p1_direct, p2_direct, avr_latch, avr_clock;
     snes_pad_scan #(.FREQ(28_687_500)) scan1 (
-        .clk(clk_cpu), .rst(rst_cpu), .pad_latch(joy1_strb), .pad_clk(joy1_clk),
-        .pad_data(joy1_data), .buttons(p1_btn), .connected(p1_conn)
+        .clk(clk_cpu), .rst(rst_cpu | p1_direct), .pad_latch(s1_latch), .pad_clk(s1_clk),
+        .pad_data(joy1_data), .buttons(p1_btn), .connected(p1_conn), .mouse(p1_mouse)
     );
     snes_pad_scan #(.FREQ(28_687_500)) scan2 (
-        .clk(clk_cpu), .rst(rst_cpu), .pad_latch(joy2_strb), .pad_clk(joy2_clk),
-        .pad_data(joy2_data), .buttons(p2_btn), .connected(p2_conn)
+        .clk(clk_cpu), .rst(rst_cpu | p2_direct), .pad_latch(s2_latch), .pad_clk(s2_clk),
+        .pad_data(joy2_data), .buttons(p2_btn), .connected(p2_conn), .mouse(p2_mouse)
     );
+    assign joy1_strb = p1_direct ? avr_latch : s1_latch;
+    assign joy1_clk  = p1_direct ? avr_clock : s1_clk;
+    assign joy2_strb = p2_direct ? avr_latch : s2_latch;
+    assign joy2_clk  = p2_direct ? avr_clock : s2_clk;
 
     // ------------------------------------------------------------------
     // SDRAM data bus
@@ -205,6 +215,10 @@ module uzetang_top (
         .ld_we(1'b0), .ld_addr(15'd0), .ld_data(16'd0),
         .pad1_buttons(p1_btn), .pad1_connected(p1_conn),
         .pad2_buttons(p2_btn), .pad2_connected(p2_conn),
+        .pad1_raw(joy1_data), .pad2_raw(joy2_data),
+        .pad1_mouse(p1_mouse), .pad2_mouse(p2_mouse),
+        .pad1_direct(p1_direct), .pad2_direct(p2_direct),
+        .pad_latch(avr_latch), .pad_clock(avr_clock),
         .sd_sck(sd_clk), .sd_mosi(sd_cmd), .sd_cs_n(sd_cs_n), .sd_miso(sd_miso),
         .sdram_cke(O_sdram_cke), .sdram_cs_n(O_sdram_cs_n), .sdram_ras_n(O_sdram_ras_n),
         .sdram_cas_n(O_sdram_cas_n), .sdram_we_n(O_sdram_wen_n), .sdram_addr(O_sdram_addr),

@@ -30,7 +30,8 @@ module snes_pad_scan #(
     output reg         pad_clk,
     input  wire        pad_data,       // low = pressed (pulled up)
     output reg  [15:0] buttons,        // 1 = pressed
-    output reg         connected
+    output reg         connected,
+    output reg         mouse           // a SNES mouse is plugged in
 );
     // Slow, generous timing: each bit is sampled 60 us after the clock edge
     // that put it on the line (a SNES samples after 6 us). Some pads and
@@ -63,7 +64,7 @@ module snes_pad_scan #(
         if (rst) begin
             st <= S_IDLE; tmr <= 20'd0; nbit <= 5'd0;
             pad_latch <= 1'b0; pad_clk <= 1'b1;
-            buttons <= 16'd0; connected <= 1'b0; sh <= 17'h1FFFF;
+            buttons <= 16'd0; connected <= 1'b0; mouse <= 1'b0; sh <= 17'h1FFFF;
             prev <= 17'h1FFFF; ccnt <= 2'd0;
         end else begin
             tmr <= tmr + 20'd1;
@@ -84,6 +85,9 @@ module snes_pad_scan #(
                     prev <= sh_n;
                     if (sh_n[15:0] == prev[15:0])
                         buttons <= ~sh_n[15:0] & 16'h0FFF;
+                    // a mouse's bits 13-16 read 0001 (bit 16 low), in two
+                    // scans in a row; a pad's (and an empty port's) are high
+                    mouse <= (sh_n[15:12] == 4'b0111) && (prev[15:12] == 4'b0111);
                     if (sh_n[16]) begin
                         ccnt <= 2'd0; connected <= 1'b0;
                     end else if (ccnt != 2'd3)
@@ -132,6 +136,73 @@ module snes_pad_emu (
         end
     end
     assign data = sr[0];
+endmodule
+
+// Direct mode for one port. Some devices need the AVR's own latch and clock
+// on the port and their data line read back as it is, as on a real Uzebox:
+// - a SNES mouse (found by the port's scanner) counts its movement since the
+//   last read and resets it on every latch, so the scanner's reads would
+//   use up the movement, and it has 32 bits and a sensitivity setting;
+// - the Uzebox keyboard adapter (KB = 1, pad 2) speaks its own protocol,
+//   started by the clock going low while the latch is high (a pad read
+//   never does that; the mouse's sensitivity setting does, harmlessly).
+// While direct, the port's latch / clock follow PA2 / PA3 and the port's
+// data goes to PINA. The module follows the AVR's reads, and goes back to
+// the emulated pad after ~1.2 s without a read showing a mouse (or a
+// keyboard start), so a pad plugged in afterwards works as before.
+module pad_direct #(
+    parameter KB = 0
+)(
+    input  wire clk,
+    input  wire ce,
+    input  wire rst,
+    input  wire latch_pin,     // PA2
+    input  wire clock_pin,     // PA3
+    input  wire pad_raw,       // the port's data pin (asynchronous)
+    input  wire mouse_found,   // from the port's scanner
+    output reg  direct,
+    output wire data           // synchronised pad_raw
+);
+    reg [1:0]  ds;
+    reg [3:0]  st_cnt;
+    reg [24:0] idle;
+    reg [15:0] sh;
+    reg [4:0]  nb;
+    reg        c_q;
+    always @(posedge clk) ds <= {ds[0], pad_raw};
+    assign data = ds[1];
+
+    // the AVR's read: bits shift out on clock rises; the bit on the line
+    // just before a rise is the one the AVR has just read
+    wire [15:0] sh_n  = {~ds[1], sh[15:1]};
+    wire        rise  = ce && clock_pin && !c_q;
+    wire        alive = rise && !latch_pin && nb == 5'd15 && sh_n[15:12] == 4'b1000;
+    wire        kb_go = (KB != 0) && ce && st_cnt == 4'd9;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            direct <= 1'b0; idle <= 25'd0; st_cnt <= 4'd0;
+            sh <= 16'd0; nb <= 5'd0; c_q <= 1'b1;
+        end else begin
+            if (ce) begin
+                c_q <= clock_pin;
+                if (latch_pin) nb <= 5'd0;
+                else if (rise && nb != 5'd31) begin
+                    sh <= sh_n; nb <= nb + 5'd1;
+                end
+                if (latch_pin && !clock_pin) begin
+                    if (st_cnt != 4'd9) st_cnt <= st_cnt + 4'd1;
+                end else
+                    st_cnt <= 4'd0;
+            end
+            if (kb_go || (!direct && mouse_found) || (direct && alive)) begin
+                direct <= 1'b1; idle <= 25'd0;
+            end else if (direct) begin
+                if (&idle) direct <= 1'b0;
+                else idle <= idle + 25'd1;
+            end
+        end
+    end
 endmodule
 
 `default_nettype wire

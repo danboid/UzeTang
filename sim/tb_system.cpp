@@ -12,12 +12,17 @@
 //    -t frames       number of HDMI frames to simulate
 //    -f a,b,c        dump HDMI frames a,b,c to hdmi_NNN.ppm
 //    -k f:mask:len   press buttons 'mask' (SNES bit order) at frame f for len frames
-//    -m f:ext:btn:len SNES mouse on port 1 from frame f for len frames: 'ext' is
-//                    the 16 bits after the buttons, as the kernel stores them:
-//                    bits 6-0 X speed, bit 15 X direction (1 = left), bits 14-8
-//                    Y speed, bit 7 Y direction (1 = up); 'btn' the first 16
-//                    bits without the 0x8000 signature (0x200 = left button);
-//                    both hex. -m 300:0004:0:10 moves right for 10 frames.
+//    -m f:ext:btn:len SNES mouse on port 1 (plugged in for the whole run, in
+//                    place of the scripted pad; read by the board's scanner
+//                    until direct mode, see snes_mouse_model.v). From frame f
+//                    for len frames it moves, each frame, by 'ext', given as
+//                    the kernel stores the 16 bits after the buttons: bits
+//                    6-0 X speed, bit 7 X direction (1 = left), bits 14-8 Y
+//                    speed, bit 15 Y direction (1 = up); and holds 'btn', the
+//                    first 16 bits without the signature (0x200 = left
+//                    button); both hex. -m 300:0004:0:10 moves right for 10
+//                    frames.
+//    -2              put the mouse on port 2 (in place of the keyboard model)
 //    -a audio.wav    capture the AVR's audio output (one 8-bit sample per
 //                    OCR2A write, i.e. per scanline, 15734 Hz) as a WAV file
 //    -g game.hex     preload a game at 0x0000 as well
@@ -250,11 +255,10 @@ int main(int argc, char** argv)
     const char* gamefn = nullptr;
     int total_frames = 60;
     bool lock = true;
-    int pad_conn = 1;
+    int pad_conn = 1, mouse_p2 = 0;
     std::set<int> dump;
     std::vector<Press> presses;
     std::vector<Mouse> mice;
-    int mouse_ext = -1;              // mouse extended word this frame, -1 = no mouse
     const char* wavfn = nullptr;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "-d") && i + 1 < argc) diskfn = argv[++i];
@@ -268,6 +272,7 @@ int main(int argc, char** argv)
             mice.push_back(ms);
         }
         else if (!strcmp(argv[i], "-u")) pad_conn = 0;
+        else if (!strcmp(argv[i], "-2")) mouse_p2 = 1;
         else if (!strcmp(argv[i], "-f") && i + 1 < argc) {
             std::string s = argv[++i]; size_t p = 0;
             while (true) { dump.insert(atoi(s.c_str() + p)); p = s.find(',', p); if (p == std::string::npos) break; p++; }
@@ -291,6 +296,7 @@ int main(int argc, char** argv)
     auto* R = t->rootp;
     t->clk = 0; t->clk_pix = 0; t->rst = 1; t->rst_pix = 1; t->lock_en = lock;
     t->ld_we = 0; t->pad1_buttons = 0; t->pad1_connected = pad_conn; t->sd_miso = 1;
+    t->mouse_on = !mice.empty(); t->mouse_p2 = mouse_p2; t->mouse_stb = 0; t->mouse_btn = 0; t->mouse_dx = 0; t->mouse_dy = 0;
     t->eval();
 
     // time base in picoseconds
@@ -305,7 +311,7 @@ int main(int argc, char** argv)
     std::vector<uint8_t> fb(720 * 480 * 3);
     WavOut wav;
     if (wavfn && !wav.open(wavfn, 15734)) return 2;
-    int snd_tog_q = -1, latch_q = 0;
+    int snd_tog_q = -1, mstb = 0;
     int hframe = 0, prev_cx = -1, prev_cy = -1;
     uint64_t last_report = 0;
 
@@ -371,17 +377,7 @@ int main(int argc, char** argv)
                 if (snd_tog_q >= 0 && tg != snd_tog_q) wav.put(R->sim_system__DOT__sys__DOT__snd_val);
                 snd_tog_q = tg;
             }
-            {   // SNES mouse: after each latch, put the 16 extended bits
-                // behind the 16 button bits in the pad emulator's shift register
-                int l = R->sim_system__DOT__sys__DOT__core__DOT__pad1__DOT__l_q;
-                if (mouse_ext >= 0 && latch_q && !l) {
-                    uint32_t sr = R->sim_system__DOT__sys__DOT__core__DOT__pad1__DOT__sr & 0xFFFF;
-                    for (int k = 0; k < 16; k++)
-                        if (!((mouse_ext >> (15 - k)) & 1)) sr |= 1u << (16 + k);
-                    R->sim_system__DOT__sys__DOT__core__DOT__pad1__DOT__sr = sr;
-                }
-                latch_q = l;
-            }
+            t->mouse_stb = mstb; mstb = 0;
             { static int sck_q = 0; if (t->sd_sck && !sck_q) spi_edges++; sck_q = t->sd_sck;
               if (!t->sd_cs_n) cs_low++; }
             t->eval();
@@ -405,11 +401,15 @@ int main(int argc, char** argv)
                 // controller script (per HDMI frame)
                 uint16_t b = 0;
                 for (auto& pr : presses) if (hframe >= pr.frame && hframe < pr.frame + pr.len) b |= pr.mask;
-                mouse_ext = -1;
-                for (auto& ms : mice) if (hframe >= ms.frame && hframe < ms.frame + ms.len) {
-                    b = 0x8000 | ms.btn; mouse_ext = ms.ext;
-                }
                 t->pad1_buttons = b;
+                t->mouse_btn = 0; t->mouse_dx = 0; t->mouse_dy = 0;
+                for (auto& ms : mice) if (hframe >= ms.frame && hframe < ms.frame + ms.len) {
+                    int x = ms.ext & 0x7F, y = (ms.ext >> 8) & 0x7F;
+                    t->mouse_btn = ms.btn;
+                    t->mouse_dx = (uint8_t)((ms.ext & 0x80) ? -x : x);
+                    t->mouse_dy = (uint8_t)((ms.ext & 0x8000) ? -y : y);
+                    mstb = 1;
+                }
                 if (hframe % 10 == 0 || dump.count(hframe - 1)) {
                     printf("frame %4d: cpu %llu cyc, paused %.2f%%, locked %d, pc %04X, sd cmds %llu reads %llu writes %llu, sdram err %u, sck %llu cslow %llu\n",
                         hframe, (unsigned long long)cpu_cycles,

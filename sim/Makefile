@@ -30,7 +30,7 @@ clean:
 	rm -rf obj_dir refobj
 
 # ---- full system simulation ----
-SYSRTL = sim_system.v sdram_model.v gowin_prims.v ../rtl/flash_bank.v ../rtl/uzebox_system.v ../rtl/uzebox_core.v ../rtl/avr_soc.v \
+SYSRTL = sim_system.v kb_adapter_model.v snes_mouse_model.v sdram_model.v gowin_prims.v ../rtl/flash_bank.v ../rtl/uzebox_system.v ../rtl/uzebox_core.v ../rtl/avr_soc.v \
          ../rtl/avr_cpu.v ../rtl/avr_io.v ../rtl/snes_pad.v ../rtl/spiram_emu.v ../rtl/video_capture.v \
          ../rtl/framelock.v ../rtl/sdram_ctl.v ../rtl/uzebox_hdmi.v \
          ../rtl/hdmi/hdmi.sv ../rtl/hdmi/tmds_channel.sv ../rtl/hdmi/packet_picker.sv \

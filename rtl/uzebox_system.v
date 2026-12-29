@@ -33,6 +33,12 @@ module uzebox_system #(
     input  wire        pad1_connected,
     input  wire [15:0] pad2_buttons,
     input  wire        pad2_connected,
+    // direct mode (mouse, keyboard adapter): see pad_direct in snes_pad.v
+    input  wire        pad1_raw, pad2_raw,     // the ports' data pins
+    input  wire        pad1_mouse, pad2_mouse, // from the ports' scanners
+    output wire        pad1_direct, pad2_direct, // 1: latch / clock = pad_latch / pad_clock
+    output wire        pad_latch,
+    output wire        pad_clock,
 
     // SD card
     output wire        sd_sck,
@@ -97,6 +103,10 @@ module uzebox_system #(
         .ld_we(ld_we), .ld_addr(ld_addr), .ld_data(ld_data),
         .pad1_buttons(pad1_buttons), .pad1_connected(pad1_connected),
         .pad2_buttons(pad2_buttons), .pad2_connected(pad2_connected),
+        .pad1_raw(pad1_raw), .pad2_raw(pad2_raw),
+        .pad1_mouse(pad1_mouse), .pad2_mouse(pad2_mouse),
+        .pad1_direct(pad1_direct), .pad2_direct(pad2_direct),
+        .pad_latch(pad_latch), .pad_clock(pad_clock),
         .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_cs_n(sd_cs_n), .sd_miso(sd_miso),
         .mem_req(mem_req), .mem_we(mem_we), .mem_addr(mem_addr), .mem_wdata(mem_wdata),
         .mem_rvalid(mem_rvalid), .mem_rdata(mem_rdata),

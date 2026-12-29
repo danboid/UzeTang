@@ -14,6 +14,13 @@ FPGA, based on the [Uzebox Omega](https://github.com/danboid/uzebox-omega) desig
   **Bootloader5** game loader, which ships in the bitstream.
 - **Controllers:** two SNES pads on the same pins and adapters as
   [SNESTang](https://github.com/nand2mario/snestang/blob/main/doc/installation.md).
+  The pads are read by the FPGA and emulated for the AVR. A SNES mouse
+  (including the Hyperkin mouse) on either port, and the
+  [Uzebox keyboard adapter](https://github.com/Uzebox/uzebox/tree/master/schematics/Keyboard-Interface/V1.2)
+  on pad 2, are instead connected straight to the AVR's latch, clock and
+  data lines, as on a real Uzebox: the port switches over when the FPGA
+  finds a mouse or a program starts talking to the keyboard, and back
+  about a second after the program stops reading it.
 - **SPI RAM:** 8 MB, emulated in the board's built-in SDRAM (all of it)
   (23LC1024-compatible: READ, WRITE, RDMR and WRMR, with byte, page and
   sequential modes; 24-bit addresses). The kernel's `SpiRamInitGetSize()`
@@ -248,8 +255,10 @@ All test benches are in `sim/` (Verilator):
 - **`tb_system`** (`Vsim_system`, or `Vsim_system` in `sysobj_lite` with the
   open-source HDMI encoder) simulates the whole board design with real
   clock ratios: frame lock, HDMI encoder input, SDRAM, a bit-level SD card
-  model with CRC serving a FAT32 image, scripted pad presses, and SNES mouse
-  moves and clicks (`-m`). It writes the HDMI frames as images and can record
+  model with CRC serving a FAT32 image, scripted pad presses, a SNES mouse
+  on pad 1 read through the board's pad scanner and direct mode, with
+  scripted moves and clicks (`-m`, `sim/snes_mouse_model.v`), and the
+  Uzebox keyboard adapter on pad 2 (`sim/kb_adapter_model.v`). It writes the HDMI frames as images and can record
   the audio output as a WAV file (`-a`). It covers the whole path: power-up,
   Bootloader5's menu, flashing a game from SD, booting it, and pad detection
   and buttons.

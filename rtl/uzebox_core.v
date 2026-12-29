@@ -6,7 +6,9 @@
 //
 //  Everything that runs in the AVR clock domain:
 //   - the ATmega644 (avr_soc), booting into the bootloader at 0xF000
-//   - two emulated SNES controllers on PA0..PA3
+//   - two emulated SNES controllers on PA0..PA3; a port switches to direct
+//     mode for a SNES mouse, and pad 2 for the Uzebox keyboard adapter
+//     (pad_direct in snes_pad.v)
 //   - SD card on the SPI bus (CS = PD6)
 //   - SPI RAM emulation (CS = PA4) backed by external memory (SDRAM)
 //   - video capture of PORTC / sync (PB0) into a line buffer
@@ -36,6 +38,13 @@ module uzebox_core #(
     input  wire        pad1_connected,
     input  wire [15:0] pad2_buttons,
     input  wire        pad2_connected,
+    // direct mode (see pad_direct): the port's data pin, whether its scanner
+    // has found a mouse, and whether its latch / clock should follow the AVR
+    input  wire        pad1_raw, pad2_raw,
+    input  wire        pad1_mouse, pad2_mouse,
+    output wire        pad1_direct, pad2_direct,
+    output wire        pad_latch,     // AVR latch (PA2) and clock (PA3) pins
+    output wire        pad_clock,
 
     // SD card (SPI mode)
     output wire        sd_sck,
@@ -80,7 +89,7 @@ module uzebox_core #(
     wire       spi_xfer_start;
     wire [7:0] spi_xfer_tx;
     wire [7:0] spiram_rx;
-    wire       pad1_data, pad2_data;
+    wire       pad1_data, pad2_data, pad1_emu, pad2_emu;
     wire       snd_we;
     wire       wdt_reset;
     wire [7:0] snd_raw;
@@ -111,12 +120,27 @@ module uzebox_core #(
     // ---------------- controllers ----------------
     snes_pad_emu pad1 (
         .clk(clk), .ce(ce), .rst(rst), .latch_pin(pa_latch), .clock_pin(pa_clock),
-        .buttons(pad1_buttons), .connected(pad1_connected), .data(pad1_data)
+        .buttons(pad1_buttons), .connected(pad1_connected), .data(pad1_emu)
     );
     snes_pad_emu pad2 (
         .clk(clk), .ce(ce), .rst(rst), .latch_pin(pa_latch), .clock_pin(pa_clock),
-        .buttons(pad2_buttons), .connected(pad2_connected), .data(pad2_data)
+        .buttons(pad2_buttons), .connected(pad2_connected), .data(pad2_emu)
     );
+
+    // direct mode (SNES mouse on either port, keyboard adapter on pad 2)
+    wire p1_dsync, p2_dsync;
+    pad_direct #(.KB(0)) dir1 (
+        .clk(clk), .ce(ce), .rst(rst), .latch_pin(pa_latch), .clock_pin(pa_clock),
+        .pad_raw(pad1_raw), .mouse_found(pad1_mouse), .direct(pad1_direct), .data(p1_dsync)
+    );
+    pad_direct #(.KB(1)) dir2 (
+        .clk(clk), .ce(ce), .rst(rst), .latch_pin(pa_latch), .clock_pin(pa_clock),
+        .pad_raw(pad2_raw), .mouse_found(pad2_mouse), .direct(pad2_direct), .data(p2_dsync)
+    );
+    assign pad_latch = pa_latch;
+    assign pad_clock = pa_clock;
+    assign pad1_data = pad1_direct ? p1_dsync : pad1_emu;
+    assign pad2_data = pad2_direct ? p2_dsync : pad2_emu;
 
     // ---------------- SPI bus ----------------
     assign sd_sck   = spi_sck;
