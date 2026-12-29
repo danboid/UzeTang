@@ -54,11 +54,11 @@ front-left corner, y towards the back.
 
 Bitstreams that have been written for or have been patched to add UzeTang support:
 
-[SNESTang](https://github.com/danboid/snestang) - Super Nintendo core
-[nanodeco](https://github.com/danboid/nanodeco) - UzeTang port of Jotego's Karnov, Chelnov and Wonder Planet MiSTer cores
-[nanosys2](https://github.com/danboid/nanosys2) - Atari System 2 - Paperboy, 720, APB, Super Sprint MiSter core ports
-[nanotecmo](https://github.com/danboid/nanotecmo) - Rygar, Silk Worm, Gemini Wing and Back Fire MiSTer core ports
-[nanotrojan](https://github.com/danboid/nanotrojan) - Capcom's Trojan, MiSTer core port
+- [SNESTang](https://github.com/danboid/snestang) - Super Nintendo core
+- [nanodeco](https://github.com/danboid/nanodeco) - UzeTang port of Jotego's Karnov, Chelnov and Wonder Planet MiSTer cores
+- [nanosys2](https://github.com/danboid/nanosys2) - Atari System 2 - Paperboy, 720, APB, Super Sprint MiSter core ports
+- [nanotecmo](https://github.com/danboid/nanotecmo) - Rygar, Silk Worm, Gemini Wing and Back Fire MiSTer core ports
+- [nanotrojan](https://github.com/danboid/nanotrojan) - Capcom's Trojan, MiSTer core port
 
 ## Pin assignments
 
