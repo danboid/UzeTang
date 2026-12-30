@@ -248,6 +248,14 @@ with a test after each. In short:
 8. EXT header (optional): J6, long pins up, square pad (pin 1) at the front
    left.
 
+## Buying a pre-built board
+
+You can buy an almost [fully built UzeTang board from PCBWay here](https://www.pcbway.com/project/shareproject/UzeTang_open_source_FPGA_games_console_a1ae22a1.html) but they don't
+order components from AliExpress so you either have to solder the SNES controller
+connectors yourself or you can mail them to PCBWay then they can solder them for you.
+
+It's definitely advised to solder at least the SNES connectors yourself.
+
 ### 3D printed enclosure
 
 It may be possible to use the official 3D printed Uzebox case with the UzeTang
@@ -258,6 +266,8 @@ if you want a case you can print the .3mf files in the enclosure directory.
 
 The enclosure directory includes a 3D printable USB cradle to glue to the UzeTang
 PCB to enable USB cables to be inserted and removed using an extension cable.
+
+Read the UzeTang Assembly guide for advice printing the cradle.
 
 ## DRC
 
