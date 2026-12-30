@@ -417,7 +417,9 @@ unchanged.
 
 1. **R10–R13** (10k), the front group of four resistors in a column to the
    right of the Tang.
-2. **C9** (100 nF), just in front of C8's position.
+2. **C9** (100 nF), located next to C8. Its reference designator isn't visible
+   on v1.1. It is the smaller of the two capacitor footprints located along
+   the inner edge of the ESP fooprint. Polarity doesn't matter for C9.
 3. **C6 and C7** (10 µF), behind the regulator, and **C8** (220 µF), to the
    left of the ESP-12F outline. Long leg in the square pad by the `+` for all
    three.
@@ -449,20 +451,20 @@ pin should read 5 V.
 
 ### Test 6b: Uzenet
 
-The ESP-12F must run the firmware Uzenet expects; see the Uzebox wiki. On
-this board it can only be flashed off the board, with an ESP-12 programming
-adapter ([board README](README.md#updating-the-esp-12f-firmware)).
+The ESP-12F needs the correct firmware installed to work with the UzeTang.
+If you bought your Uzenet adapter from Uze or D3thAdd3r, it likely already
+has the correct firmware installed. Otherwise you need to flash the correct
+firmware using [UNTool](https://uzenet.us/roms.html).
+
+1. Boot UzeboxPC then run **uzeconf** to configure your UzeNet WiFi.
+2. Run **telnet** and connect to a telnet server.
+
+**Passed** if the telnet session works.
 
 UzeTang also copies everything the console sends to the ESP-12F to the Tang
 Nano 20K's USB serial port. A serial terminal on your computer, set to the
 program's baud rate (usually 115200), shows the AT commands going out, which
 helps if this test fails.
-
-1. Run **UzenetSetup** from the SD card and enter your WiFi details.
-2. Run **UzeboxPC** and connect to a telnet server, or run **Uzenet Radio**
-   and play a station.
-
-**Passed** if the telnet session or the radio stream works.
 
 ## Stage 7: EXT expansion header (optional)
 
@@ -501,6 +503,9 @@ adapter's RX, pin 10 to its TX, and GND to GND. A terminal on your computer
 then shows what Uzenet programs send, as with the ESP-12F (unplug the ESP-12F
 first, so only one device sends to the console). All the signal pins are
 3.3 V logic, straight from the FPGA: never connect 5 V logic to them.
+
+Alternately you could try using a USB UART adapter to send MIDI notes to
+[UzeTracker](https://github.com/danboid/UzeTracker) using the [hairless MIDI/serial bridge](https://github.com/danboid/hairless-midiserial-qt5).
 
 ## Finishing
 
