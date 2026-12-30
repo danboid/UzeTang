@@ -471,8 +471,8 @@ helps if this test fails.
 J6 brings out every Tang I/O pin the board doesn't use, plus 3.3 V, 5 V and
 GND, for add-ons. UzeTang puts the console's serial port on it: J6 pin 9 is
 TX (out) and pin 10 is RX (in), at 3.3 V. The other signal pins are unused.
-The full pinout is in the
-[board README](README.md#ext-expansion-header-optional).
+
+The full pinout is in the [board README](README.md#ext-expansion-header-optional).
 
 ### Parts
 
@@ -485,7 +485,10 @@ The full pinout is in the
 1. Fit J6 on its outline in front of the Tang, to the left of the USER
    button, with the long pins pointing up. Pin 1 is the square pad, at the
    front left.
-2. Solder one pin at each end, check the header is square to the board, then
+2. Check that all of the pins are roughly level, The pins are often not held
+   tightly so its recommended that you either wrap some tape or place some putty
+   around the pins to keep them level whilst soldering.
+3. Solder one pin at each end, check the header is square to the board, then
    solder the rest.
 
 ### Test 7: EXT header
@@ -498,14 +501,14 @@ With the board powered, measure to GND (J6 pins 18, 19 and 20):
 
 **Passed** if all are right and no pins are bridged.
 
-To try the serial port, connect a 3.3 V USB serial adapter: J6 pin 9 to the
+To test the serial port, connect a 3.3 V USB serial adapter: J6 pin 9 to the
 adapter's RX, pin 10 to its TX, and GND to GND. A terminal on your computer
 then shows what Uzenet programs send, as with the ESP-12F (unplug the ESP-12F
 first, so only one device sends to the console). All the signal pins are
 3.3 V logic, straight from the FPGA: never connect 5 V logic to them.
 
 Alternately you could try using a USB UART adapter to send MIDI notes to
-[UzeTracker](https://github.com/danboid/UzeTracker) using the [hairless MIDI/serial bridge](https://github.com/danboid/hairless-midiserial-qt5).
+[UzeTracker](https://github.com/danboid/UzeTracker) using the [hairless MIDI/serial bridge](https://uzebox.org/wiki/UART#UART_MIDI).
 
 ## Finishing
 
