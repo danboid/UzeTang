@@ -52,8 +52,7 @@ front-left corner, y towards the back.
 
 ## UzeTang bitstreams
 
-Bitstreams that have been written for or have been patched to add UzeTang support:
-
+- [Gen Thang](https://github.com/danboid/genthang) - Mega Drive grade Blast Processing for your UzeTang
 - [SNESTang](https://github.com/danboid/snestang) - Super Nintendo core
 - [nanodeco](https://github.com/danboid/nanodeco) - UzeTang port of Jotego's Karnov, Chelnov and Wonder Planet MiSTer cores
 - [nanosys2](https://github.com/danboid/nanosys2) - Atari System 2 - Paperboy, 720, APB, Super Sprint MiSter core ports
