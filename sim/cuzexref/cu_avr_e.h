@@ -426,7 +426,8 @@ static void op_17(auint arg1, auint arg2) /* SPM */
  auint tmp;
  auint res;
  if ( ((cpu_state.iors[CU_IO_SPMCSR] & 0x01U) != 0U) && /* SPM instruction enabled */
-      (!cpu_state.spm_prge) ){            /* Programming is not in progress */
+      (!cpu_state.spm_prge) &&            /* Programming is not in progress */
+      (cu_avr_spm_allowed()) ){           /* Optionally only from the boot section */
   if ( (cpu_state.spm_mode == 0x02U) ||   /* Page erase */
        (cpu_state.spm_mode == 0x04U) ){   /* Page write */
    res = (auint)(cpu_state.iors[31]) << 8;
@@ -445,8 +446,11 @@ static void op_17(auint arg1, auint arg2) /* SPM */
         (WRAP32(cpu_state.spm_end - cpu_state.cycle)) ){
     cycle_next_event = cpu_state.spm_end; /* Set SPM HW processing target */
    }
-  }else if (cpu_state.spm_mode == 0x08U){ /* Boot lock bit set (unimplemented) */
+  }else if (cpu_state.spm_mode == 0x08U){ /* Boot lock bit set (from r0) */
+   cu_avr_spm_lock_set(cpu_state.iors[0]);
    cpu_state.iors[CU_IO_SPMCSR] &= 0xE0U;
+  }else if (cpu_state.spm_mode == 0x20U){ /* Signature row read: no effect */
+   cu_avr_flash_rd_close();
   }else if (cpu_state.spm_mode == 0x10U){ /* RWW section read enable */
    cpu_state.iors[CU_IO_SPMCSR] &= 0xA0U;
   }else{                                  /* Page loading (temp. buffer filling) */
@@ -786,8 +790,8 @@ static void op_3B(auint arg1, auint arg2) /* SBIW */
 
 static void op_3C(auint arg1, auint arg2) /* CBI */
 {
- /* On a PINx, CBI writes only its zero bit: nothing toggles */
- auint tmp   = CU_IO_IS_PIN(arg1) ? 0U : (cu_avr_read_io(arg1) & (~arg2));
+ /* PINx and W1C flags receive only the selected zero: no side effect. */
+ auint tmp   = (CU_IO_IS_PIN(arg1) || arg1 == CU_IO_TIFR1) ? 0U : (cu_avr_read_io(arg1) & (~arg2));
  oub_tail();
 }
 
@@ -802,8 +806,8 @@ static void op_3D(auint arg1, auint arg2) /* SBIC */
 
 static void op_3E(auint arg1, auint arg2) /* SBI */
 {
- /* On a PINx, SBI writes only its own bit: that one bit toggles */
- auint tmp   = CU_IO_IS_PIN(arg1) ? arg2 : (cu_avr_read_io(arg1) | ( arg2));
+ /* Toggle/clear only the selected PINx/W1C bit (ATmega644 section 6.4). */
+ auint tmp   = (CU_IO_IS_PIN(arg1) || arg1 == CU_IO_TIFR1) ? arg2 : (cu_avr_read_io(arg1) | ( arg2));
  oub_tail();
 }
 

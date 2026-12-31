@@ -121,6 +121,7 @@ module avr_soc (
         .spm_req(spm_req), .spm_z(spm_z), .spm_data(spm_data),
         .fl_erase(fl_erase), .fl_write(fl_write), .fl_page(fl_page),
         .sb_we(sb_we), .sb_idx(sb_idx), .sb_data(sb_data),
+        .flrd_on(flrd_on), .flrd_sig(flrd_sig), .flrd_lock(flrd_lock),
         .ee_addr(ee_addr), .ee_dout(ee_dout), .ee_we(ee_we), .ee_wdata(ee_wdata),
         .spi_sck(spi_sck), .spi_mosi(spi_mosi), .spi_miso(spi_miso),
         .spi_int_rx(spi_int_rx), .spi_xfer_start(spi_xfer_start), .spi_xfer_tx(spi_xfer_tx),
@@ -215,7 +216,39 @@ module avr_soc (
     reg [1:0] lpm_sel;
     always @(posedge clk) if (ce) lpm_sel <= lpm_addr[1:0];
     wire [15:0] lpm_w = lpm_sel[1] ? fo_qb : fe_qb;
-    assign lpm_data = lpm_sel[0] ? lpm_w[15:8] : lpm_w[7:0];
+    wire [7:0]  lpm_fl = lpm_sel[0] ? lpm_w[15:8] : lpm_w[7:0];
+
+    // Fuse / lock bit / signature reads (see avr_io): the Uzebox fuses, with
+    // BOOTRST programmed when the CPU starts from the bootloader
+    wire        flrd_on, flrd_sig;
+    wire [7:0]  flrd_lock;
+    reg         lpm_ovr;
+    reg  [7:0]  lpm_ovr_d;
+    always @(posedge clk) if (ce) begin
+        lpm_ovr <= 1'b0;
+        if (flrd_on && lpm_addr[15:3] == 13'd0) begin
+            if (flrd_sig) begin
+                if (lpm_addr[2:0] < 3'd6) begin
+                    lpm_ovr <= 1'b1;
+                    case (lpm_addr[2:0])
+                    3'd0: lpm_ovr_d <= 8'h1E;
+                    3'd2: lpm_ovr_d <= 8'h96;
+                    3'd4: lpm_ovr_d <= 8'h09;
+                    default: lpm_ovr_d <= 8'h9A;   // RC calibration byte
+                    endcase
+                end
+            end else if (lpm_addr[2:0] < 3'd4) begin
+                lpm_ovr <= 1'b1;
+                case (lpm_addr[1:0])
+                2'd0: lpm_ovr_d <= 8'hD7;                          // low fuse
+                2'd1: lpm_ovr_d <= flrd_lock;                      // lock bits
+                2'd2: lpm_ovr_d <= 8'hFF;                          // extended fuse
+                default: lpm_ovr_d <= (rst_vec == 16'h7800) ? 8'hD2 : 8'hD3; // high fuse
+                endcase
+            end
+        end
+    end
+    assign lpm_data = lpm_ovr ? lpm_ovr_d : lpm_fl;
 
     flash_bank #(.BANK(0)) flash_e (
         .clk(clk), .cea(ce), .addra(fa_e), .qa(fe_qa),

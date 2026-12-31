@@ -535,8 +535,124 @@ auint           wd_interval_end[2];
  }while(0)
 
 
-/* Vectors base when IVSEL is 1 (MCUCR.1; Boot loader base) */
+/* Boot loader base with the default Uzebox fuses (BOOTSZ = 01). The reset
+** and IVSEL vectors use boot_start, which follows the high fuse. */
 #define VBASE_BOOT     0x7800U
+
+
+/*
+** Fuses, lock bits and the signature row.
+**
+** The ATmega644 returns these to LPM within three cycles after SPMCSR gets
+** SPMEN plus BLBSET (Z = 0: low fuse, 1: lock bits, 2: extended fuse,
+** 3: high fuse) or SIGRD (Z = 0, 2, 4: signature bytes; odd Z: the RC
+** calibration byte). LPM reads crom[] directly and stays free of any extra
+** check: instead the six bytes LPM can address are swapped in while the SPM
+** window is open. Instructions run from cpu_code[], which is not recompiled,
+** so code at address 0 still executes normally.
+**
+** The swapped bytes only exist while a frame runs: the main loop takes them
+** out after each frame_run() and puts them back before the next one
+** (cu_avr_flash_rd_suspend / resume), so crom[] holds real flash whenever
+** anything else (savestates, CRCs, flash dumps, the debugger, ROM loading)
+** sees it. This is per frame and outside frame_run(), never per row: with
+** LTO, code added to cu_avr_run() or frame_run() changes how the inlined
+** instruction loop compiles and measurably slows emulation.
+** Whether a window is open is part of the saved state (SPMCSR, spm_mode,
+** spm_end), so a state saved or loaded mid-window resumes identically.
+*/
+#define FLASH_RD_LEN   6U
+#define FLASH_RD_BLB   0x08U  /* SPMCSR mode bits: BLBSET */
+#define FLASH_RD_SIG   0x20U  /* SPMCSR mode bits: SIGRD */
+#define SIG_CALIB      0x9AU  /* Fixed RC oscillator calibration byte */
+
+/* Rare paths: keep them out of line so the hot functions that call them
+** (I/O writes, the instruction decoders, cu_avr_run) compile unchanged. */
+#define FLASH_RD_COLD  __attribute__((noinline, cold))
+
+static boole    flash_rd_pending;  /* A BLBSET or SIGRD window may be open */
+static boole    flash_rd_active;   /* crom[0..5] holds the swapped-in bytes */
+static uint8    flash_rd_saved[FLASH_RD_LEN];
+
+/* Fuses given by the user (CLI, config or debugger API), by fuse[] index */
+static auint    fuse_user_mask;    /* Bit n set: byte n is the user's */
+static uint8    fuse_user[4];      /* Lock bits (index 3) not inverted */
+static uint8    fuse_auto[4] = {0xD7U, 0xD2U, 0xFFU, 0xFFU}; /* At the last autofuse */
+static boole    spm_boot_only;     /* SPM only works from the boot section */
+
+/* Boot section start (word address) according to BOOTSZ */
+static auint    boot_start = VBASE_BOOT;
+
+static FLASH_RD_COLD void cu_avr_fuse_derive(void)
+{
+ boot_start = 0x8000U - (0x200U << (3U - ((cpu_state.fuse[1] >> 1) & 3U)));
+}
+
+static FLASH_RD_COLD boole cu_avr_flash_rd_open(void)
+{
+ auint left = WRAP32(cpu_state.spm_end - cpu_state.cycle);
+ return ( ((cpu_state.iors[CU_IO_SPMCSR] & 0x01U) != 0U) &&
+          (!cpu_state.spm_prge) &&
+          ((cpu_state.spm_mode == FLASH_RD_BLB) ||
+           (cpu_state.spm_mode == FLASH_RD_SIG)) &&
+          (left != 0U) && (left <= 4U) );
+}
+
+static FLASH_RD_COLD void cu_avr_flash_rd_apply(void)
+{
+ uint8* p = &(cpu_state.crom[0]);
+
+ if (flash_rd_active){ return; }
+ memcpy(&flash_rd_saved[0], p, FLASH_RD_LEN);
+ if (cpu_state.spm_mode == FLASH_RD_BLB){
+  p[0] = cpu_state.fuse[0];
+  p[1] = (uint8)(~cpu_state.fuse[3]);
+  p[2] = cpu_state.fuse[2];
+  p[3] = cpu_state.fuse[1];
+ }else{
+  p[0] = 0x1EU; p[1] = SIG_CALIB;
+  p[2] = 0x96U; p[3] = SIG_CALIB;
+  p[4] = 0x09U; p[5] = SIG_CALIB;
+ }
+ flash_rd_active = TRUE;
+}
+
+static FLASH_RD_COLD void cu_avr_flash_rd_restore(void)
+{
+ if (flash_rd_active){
+  memcpy(&(cpu_state.crom[0]), &flash_rd_saved[0], FLASH_RD_LEN);
+  flash_rd_active = FALSE;
+ }
+}
+
+/* The window closed (timeout, SPM, SPMCSR write or reset) */
+static FLASH_RD_COLD void cu_avr_flash_rd_close(void)
+{
+ cu_avr_flash_rd_restore();
+ flash_rd_pending = FALSE;
+}
+
+/* Emulation resumes with a window pending */
+static FLASH_RD_COLD void cu_avr_flash_rd_enter(void)
+{
+ if (cu_avr_flash_rd_open()){ cu_avr_flash_rd_apply(); }
+ else                       { flash_rd_pending = FALSE; }
+}
+
+/* SPM in BLBSET mode: r0 programs (clears) lock bits, never erases them */
+static FLASH_RD_COLD void cu_avr_spm_lock_set(auint r0)
+{
+ auint lock = (~(auint)(cpu_state.fuse[3])) & (r0 | 0xC0U);
+ cu_avr_flash_rd_close();
+ cpu_state.fuse[3] = (uint8)(~lock);
+}
+
+/* SPM may be restricted to the boot section, as on hardware */
+static FLASH_RD_COLD boole cu_avr_spm_allowed(void)
+{
+ return (!spm_boot_only) ||
+        ((WRAP32(cpu_state.pc - 1U) & 0x7FFFU) >= boot_start);
+}
 
 
 /* Various vectors */
@@ -560,7 +676,12 @@ auint           wd_interval_end[2];
 /* AVR TX timing belongs to the MCU, not its optional ESP/serial peer. Keep
 ** the shift deadline in the existing saved CPU state; UDRE distinguishes an
 ** empty holding register from a queued second byte. No host polling is needed
-** to complete a frame or request the interrupt used by RLE scanline modes. */
+** to complete a frame or request the interrupt used by RLE scanline modes.
+**
+** ATmega644 §19.3.1: the baud-rate down-counter runs at f_osc with period
+** (UBRR0 + 1) and reloads immediately whenever UBRR0L is written. Keep its
+** phase anchor host-side so cu_state_cpu_t's savestate layout is unchanged. */
+
 static auint cu_avr_uart_frame_cycles(void)
 {
  auint a = cpu_state.iors[CU_IO_UCSR0A];
@@ -574,6 +695,30 @@ static auint cu_avr_uart_frame_cycles(void)
  auint scale = mode ? 2U : ((a & 2U) ? 8U : 16U);
  if (mode == 3U){ bits = 8U; } /* MSPIM has no start/parity/stop bits. */
  return (ubrr + 1U) * scale * bits;
+}
+
+/* From idle, the transmitter waits for the next baud-generator tick to load
+** UDR0 into the shift register, plus 1 clock for TXC/IRQ sampling (matching
+** real ATmega644 hardware: sts UBRR0L=8; sts UDR0=8 @ 7N1 -> 1296 + 8 = 1304). */
+/* UzeTang: the baud generator as the datasheet describes it (19.3.1), a
+** down-counter loaded on UBRR0L writes and reloaded with UBRR0 at each tick,
+** so a UBRR0H write takes effect from the next tick. Ticks fall at
+** uart_tick_next + n * period (n >= 0). */
+static auint uart_tick_next = 1U;
+static auint uart_baud_rem(auint period)  /* cycles to the next tick, 0 = now */
+{
+ int32_t d = (int32_t)WRAP32(cpu_state.cycle - uart_tick_next);
+ auint r;
+ if (d < 0){ return (auint)(-d); }
+ r = ((auint)d) % period;
+ return (r == 0U) ? 0U : period - r;
+}
+static auint cu_avr_uart_start_delay(void)
+{
+ auint ubrr = cpu_state.iors[CU_IO_UBRR0L] | ((cpu_state.iors[CU_IO_UBRR0H] & 15U) << 8);
+ auint period = ubrr + 1U;
+ auint rem = uart_baud_rem(period);
+ return ((rem == 0U) ? period : rem) + 1U;
 }
 
 
@@ -612,7 +757,9 @@ static void  cu_avr_reset_wd(void)
 
  cpu_state.latch = 0U;
 
- cpu_state.pc = (((cpu_state.fuse[1] & 1U) ^ 1U) * VBASE_BOOT) + VECT_RESET;
+ cu_avr_flash_rd_close();
+ cu_avr_fuse_derive();
+ cpu_state.pc = (((cpu_state.fuse[1] & 1U) ^ 1U) * boot_start) + VECT_RESET;
 
  cpu_state.spi_tran = FALSE;
  cpu_state.spi_clear = 0U;
@@ -845,12 +992,23 @@ static void cu_avr_hwexec(void)
    cu_avr_spi_complete(&cpu_state);
    event_it = TRUE;
    cu_spi_send(cpu_state.spi_tx, cpu_state.cycle);
+   if (nextev > 2U){ nextev = 2U; }
 
   }else{
 
    t0 = WRAP32(cpu_state.spi_end - cpu_state.cycle);
    if (nextev > t0){ nextev = t0; }
 
+  }
+
+ }else if ((cpu_state.spi_clear & CU_SPI_WCOL_TAIL) != 0U){
+
+  t0 = WRAP32(cpu_state.cycle - cpu_state.spi_end);
+  if (t0 >= 2U){
+   cpu_state.spi_clear &= ~CU_SPI_WCOL_TAIL;
+  }else{
+   t0 = 2U - t0;
+   if (nextev > t0){ nextev = t0; }
   }
 
  }
@@ -915,6 +1073,7 @@ static void cu_avr_hwexec(void)
 
   if (cpu_state.cycle == cpu_state.spm_end){
    cpu_state.iors[CU_IO_SPMCSR] &= ~0x01U; /* Cancel SPM instruction */
+   if (flash_rd_pending){ cu_avr_flash_rd_close(); } /* Fuse / signature read ends */
   }else{
    t0 = WRAP32(cpu_state.spm_end - cpu_state.cycle);
    if (nextev > t0){ nextev = t0; }
@@ -985,7 +1144,7 @@ static void cu_avr_itcheck(void)
 
  /* Interrupts are enabled, so check them */
 
- vbase = ((cpu_state.iors[CU_IO_MCUCR] >> 1) & 1U) * VBASE_BOOT;
+ vbase = ((cpu_state.iors[CU_IO_MCUCR] >> 1) & 1U) * boot_start;
 
  /* Lower vector addresses have higher priority on the ATmega644. */
  if       ( (cpu_state.iors[CU_IO_WDTCSR] & 0xC0U) == 0xC0U ){ /* Watchdog */
@@ -1382,7 +1541,7 @@ static void  cu_avr_write_io(auint port, auint val)
      cpu_state.iors[CU_IO_UCSR0A] &= ~(1U << UDRE0);
     }else{
      cpu_state.usr0_tran = TRUE;
-     cpu_state.usr0_end = WRAP32(cpu_state.cycle + cu_avr_uart_frame_cycles());
+     cpu_state.usr0_end = WRAP32(cpu_state.cycle + cu_avr_uart_frame_cycles() + cu_avr_uart_start_delay());
      if (WRAP32(cycle_next_event - cpu_state.cycle) >
          WRAP32(cpu_state.usr0_end - cpu_state.cycle)){
       cycle_next_event = cpu_state.usr0_end;
@@ -1403,15 +1562,27 @@ static void  cu_avr_write_io(auint port, auint val)
    event_it = TRUE;
    break;
 
+  case CU_IO_UBRR0L: /* Baud bits 0-7: writing UBRR0L reloads the baud down-counter */
+   uart_tick_next = WRAP32(cpu_state.cycle + (cval | ((cpu_state.iors[CU_IO_UBRR0H] & 15U) << 8)) + 1U);
+   cu_esp_uzebox_modify(port, cval, cpu_state.cycle);
+   break;
+
+  case CU_IO_UBRR0H: /* Baud bits 8-11: used from the next reload */
+   {
+    auint op = (cpu_state.iors[CU_IO_UBRR0L] | ((pval & 15U) << 8)) + 1U;
+    auint rem = uart_baud_rem(op);
+    uart_tick_next = WRAP32(cpu_state.cycle + ((rem == 0U) ? op : rem));
+   }
+   cu_esp_uzebox_modify(port, cval, cpu_state.cycle);
+   break;
+
   case CU_IO_UCSR0C: /* UART frame settings(ie 8N1) */
-  case CU_IO_UBRR0L: /* Baud bits 0-7 */
-  case CU_IO_UBRR0H: /* Baud bits 8-11 */
    cu_esp_uzebox_modify(port, cval, cpu_state.cycle);
    break;
 
   case CU_IO_SPDR:    /* SPI data */
 
-   DIAG_CALL(if(cpu_state.spi_tran && (cpu_state.iors[CU_IO_SPCR]&0x40U))
+   DIAG_CALL(if(cu_avr_spi_busy(&cpu_state) && (cpu_state.iors[CU_IO_SPCR]&0x40U))
     diagnostics_event(DIAG_SPI_COLLISION,cval));
    if (cu_avr_spi_start(&cpu_state, cval)){
      if ( (WRAP32(cycle_next_event  - cpu_state.cycle)) >
@@ -1435,7 +1606,10 @@ static void  cu_avr_write_io(auint port, auint val)
 
   case CU_IO_SPCR:    /* SPI control */
 
-   if (!(cval & 0x40U)) cpu_state.spi_tran = FALSE;
+   if (!(cval & 0x40U)){
+    cpu_state.spi_tran = FALSE;
+    cpu_state.spi_clear &= ~CU_SPI_WCOL_TAIL;
+   }
    break;
 
   case CU_IO_SPSR:    /* Only SPI2X is writable; flags are read-only. */
@@ -1520,20 +1694,28 @@ static void  cu_avr_write_io(auint port, auint val)
   case CU_IO_SPMCSR:  /* Store program memory control & status */
 
    cval = (cval & (~0x40U)) | (pval & 0x40U); /* RRWSB bit can not be written */
+   if (flash_rd_pending && ((cval & 0x01U) == 0U)){
+    cu_avr_flash_rd_close(); /* SPMEN cleared: fuse / signature read ends */
+   }
    if ( ((pval & 0x01U) == 0U) &&
         ((cval & 0x01U) != 0U) && /* SPM enable just turned on */
         (!cpu_state.spm_prge) ){
-    t0 = cval & 0x1EU;    /* SPM mode select bits */
+    t0 = cval & 0x3EU;    /* SPM mode select bits */
     if ( (t0 == 0x00U) || /* Page load (filling temp buffer) */
          (t0 == 0x02U) || /* Page erase */
          (t0 == 0x04U) || /* Page write */
-         (t0 == 0x08U) || /* Boot lock bit set */
-         (t0 == 0x10U) ){ /* RWW section read enable */
+         (t0 == 0x08U) || /* Boot lock bit set, fuse and lock bit read */
+         (t0 == 0x10U) || /* RWW section read enable */
+         (t0 == 0x20U) ){ /* Signature row read */
      cpu_state.spm_mode = t0;
      cpu_state.spm_end  = WRAP32(cpu_state.cycle + 4U);
      if ( (WRAP32(cycle_next_event  - cpu_state.cycle)) >
           (WRAP32(cpu_state.spm_end - cpu_state.cycle)) ){
       cycle_next_event = cpu_state.spm_end; /* Set SPM HW processing target */
+     }
+     if ((t0 == FLASH_RD_BLB) || (t0 == FLASH_RD_SIG)){
+      flash_rd_pending = TRUE; /* LPM reads fuses / signature until spm_end */
+      cu_avr_flash_rd_apply();
      }
     }
    }
@@ -1895,13 +2077,15 @@ void  cu_avr_autofuse(boole bootpri)
 {
  boole hasgame;
  boole hasboot;
+ auint i;
 
- /* Default fuse settings are according to Uzebox */
- /* (For now, only the BOOTRST fuse is actually used) */
+ /* Default fuse settings are according to Uzebox. Only the high fuse's
+ ** BOOTRST and BOOTSZ change emulation; the rest read back as set. */
 
  cpu_state.fuse[0] = 0xD7U; /* CLKSEL = 0111; SUT = 01; CKOUT = 1; CKDIV = 1 */
  cpu_state.fuse[1] = 0xD2U; /* BOOTRST = 0; BOOTSZ = 01; EESAVE = 0; WDTON = 1; SPIEN = 0; JTAGEN = 1; OCDEN = 1 */
  cpu_state.fuse[2] = 0xFFU; /* BODLEVEL = 111 */
+ cpu_state.fuse[3] = 0x00U; /* Lock bits 0xFF (inverted): unlocked */
 
  /* Determine boot fuses according to the contents of the ROM and the boot
  ** prioritization parameter. The boot loader is used when it exists and it
@@ -1921,6 +2105,16 @@ void  cu_avr_autofuse(boole bootpri)
               (cpu_state.crom[(VBASE_BOOT * 2U) + 1U] == 0xFFU)));
  if ( (!(hasboot && bootpri)) &&
       (hasgame) ){ cpu_state.fuse[1] |= 0x01U; } /* Turn off bootloader */
+
+ /* Keep the automatic values for a byte the user returns to automatic, then
+ ** apply the user's (a user high fuse also decides BOOTRST). */
+ for (i = 0U; i < 4U; i++){
+  fuse_auto[i] = (i == 3U) ? (uint8)(~cpu_state.fuse[i]) : cpu_state.fuse[i];
+  if ((fuse_user_mask & (1U << i)) != 0U){
+   cpu_state.fuse[i] = (i == 3U) ? (uint8)(~fuse_user[i]) : fuse_user[i];
+  }
+ }
+ cu_avr_fuse_derive();
 }
 
 
@@ -2941,7 +3135,96 @@ void  cu_avr_io_update(void)
 
  cycle_next_event = WRAP32(cpu_state.cycle + 1U); /* Request HW processing */
  event_it         = TRUE; /* Request interrupt processing */
+
+ /* Between frames crom[] is real flash; a restored state's open fuse or
+ ** signature window is put back in when emulation resumes. */
+ cu_avr_flash_rd_restore();
+ flash_rd_pending = cu_avr_flash_rd_open();
+ cu_avr_fuse_derive();
 }
+
+
+
+/*
+** Fuse, lock bit and SPM options from the CLI, config or debugger API.
+** Index 0: low fuse, 1: high fuse, 2: extended fuse, 3: lock bits. A
+** negative value returns the byte to automatic. The value applies at once;
+** BOOTRST moves the reset vector at the next reset. A byte returned to
+** automatic takes the value the last cu_avr_autofuse() chose for it (the
+** high fuse with the BOOTRST picked for the ROM); one already automatic is
+** left as it is, keeping SPM-programmed lock bits.
+*/
+void  cu_avr_fuse_set_user(auint index, int value)
+{
+ uint8 v;
+
+ if (index > 3U){ return; }
+ if (value < 0){
+  if ((fuse_user_mask & (1U << index)) == 0U){ return; } /* Already automatic */
+  fuse_user_mask &= ~(1U << index);
+  v = fuse_auto[index];
+ }else{
+  fuse_user_mask |= (1U << index);
+  fuse_user[index] = (uint8)(value & 0xFF);
+  v = fuse_user[index];
+ }
+ cpu_state.fuse[index] = (index == 3U) ? (uint8)(~v) : v;
+ cu_avr_fuse_derive();
+}
+
+boole cu_avr_fuse_get_user(auint index, auint* value)
+{
+ if ((index > 3U) || ((fuse_user_mask & (1U << index)) == 0U)){ return FALSE; }
+ if (value != NULL){ *value = fuse_user[index]; }
+ return TRUE;
+}
+
+/* Current fuse byte; index 3 gives the lock bits (not inverted) */
+auint cu_avr_fuse_get(auint index)
+{
+ if (index > 3U){ return 0xFFU; }
+ if (index == 3U){ return (auint)((uint8)(~cpu_state.fuse[3])); }
+ return cpu_state.fuse[index];
+}
+
+/* Sets all four bytes as returned by cu_avr_fuse_get() (netplay start) */
+void  cu_avr_fuse_set_all(uint8 const* bytes)
+{
+ cpu_state.fuse[0] = bytes[0];
+ cpu_state.fuse[1] = bytes[1];
+ cpu_state.fuse[2] = bytes[2];
+ cpu_state.fuse[3] = (uint8)(~bytes[3]);
+ cu_avr_fuse_derive();
+}
+
+/* Reset vector (word address) for the current fuses */
+auint cu_avr_reset_vector(void)
+{
+ cu_avr_fuse_derive();
+ return (((cpu_state.fuse[1] & 1U) ^ 1U) * boot_start) + VECT_RESET;
+}
+
+/* Boot section start (word address) for the current fuses */
+auint cu_avr_boot_start(void)
+{
+ cu_avr_fuse_derive();
+ return boot_start;
+}
+
+/* The main loop brackets each frame_run() with these, see "Fuses, lock bits
+** and the signature row" above */
+void  cu_avr_flash_rd_resume(void)
+{
+ if (flash_rd_pending){ cu_avr_flash_rd_enter(); }
+}
+
+void  cu_avr_flash_rd_suspend(void)
+{
+ if (flash_rd_active){ cu_avr_flash_rd_restore(); }
+}
+
+void  cu_avr_set_spm_boot_only(boole enable){ spm_boot_only = enable ? TRUE : FALSE; }
+boole cu_avr_get_spm_boot_only(void){ return spm_boot_only; }
 
 /* Auxiliary one-clock timer state, saved separately from the legacy CPU blob. */
 boole cu_avr_timer1_compare_blocked(void){ return timer1_compare_blocked; }

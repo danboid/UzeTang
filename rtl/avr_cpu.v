@@ -767,8 +767,12 @@ module avr_cpu (
                 ncyc_c = 3'd2;
                 if (c0) begin
                     // On PINx, SBI/CBI write only the selected bit (a one
-                    // toggles PORTx); elsewhere read-modify-write.
-                    if (f_a5 == 8'h20 || f_a5 == 8'h23 || f_a5 == 8'h26 || f_a5 == 8'h29)
+                    // toggles PORTx); so do they on TIFR1, whose flags clear
+                    // when written with a one (ATmega644 datasheet 6.4: SBI
+                    // and CBI only operate on the specified bit). Elsewhere
+                    // read-modify-write.
+                    if (f_a5 == 8'h20 || f_a5 == 8'h23 || f_a5 == 8'h26 || f_a5 == 8'h29 ||
+                        f_a5 == 8'h36)
                         tmp8_n = (op == OP_SBI) ? f_bm : 8'h00;
                     else
                         tmp8_n = (op == OP_SBI) ? (io_rdata | f_bm) : (io_rdata & ~f_bm);

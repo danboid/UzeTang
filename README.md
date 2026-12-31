@@ -263,6 +263,31 @@ All test benches are in `sim/` (Verilator):
   Bootloader5's menu, flashing a game from SD, booting it, and pad detection
   and buttons.
 
+**The reference.** UzeTang's aim is to behave like a real Uzebox's
+ATmega644, cycle for cycle and pin for pin. CUzeBox-ex is the reference
+because it is the most exact model available, but the ATmega644 datasheet
+and measurements on real hardware come first. `sim/cuzexref` is CUzeBox-ex at
+commit 70a80ad (2 November 2026) with these later CUzeBox-ex fixes applied,
+each of which UzeTang also has:
+
+- SBI / CBI on TIFR1 change only the named bit (`5d8f360`).
+- A byte written to an idle USART0 starts at the baud generator's next tick,
+  so TXC0 comes up to UBRR0 + 2 cycles after a whole number of frames
+  (`f80107b`; CunningFellow's RLE video modes depend on it).
+- SPI: writing SPDR in the cycle a transfer ends, or the next, is a
+  collision (`2cba4a6`, measured on hardware).
+- SPMCSR BLBSET / SIGRD and LPM read the fuses, lock bits and signature row,
+  and SPM in BLBSET mode programs lock bits (`355564b`).
+
+and one change of UzeTang's own, from the datasheet: the baud generator is a
+down-counter, so a UBRR0H write takes effect at its next reload (CUzeBox-ex
+works the phase out from the last UBRR0L write as if UBRR0 had never
+changed).
+
+Not covered by the lock-step test: with TXEN0 off, PD1 (the ESP's RX line)
+is an ordinary output pin, so a program can hold it low (the UzeNet
+firmware's break, which resets the ESP's firmware).
+
 **Known deliberate difference from CUzeBox-ex:** PINA returns the *live* pad
 data lines, as a real AVR does. The emulator latches them on PORTA writes. This
 only shows if PINA is read before PORTA is first written, or if a program

@@ -54,6 +54,9 @@ module avr_io (
     output reg         sb_we,        // temporary page buffer write
     output reg  [6:0]  sb_idx,
     output reg  [15:0] sb_data,
+    output wire        flrd_on,      // LPM reads fuses / lock bits / signature
+    output wire        flrd_sig,     // 1: signature row, 0: fuses and lock bits
+    output wire [7:0]  flrd_lock,
 
     // EEPROM storage (synchronous RAM, read data valid one cycle after addr)
     output wire [10:0] ee_addr,
@@ -282,6 +285,13 @@ module avr_io (
     end
     wire [19:0] us_frame_cyc = ({8'd0, r_ubrr} + 20'd1) * {15'd0, us_scale} * {16'd0, us_bits};
 
+    // Baud rate generator (datasheet 19.3.1): a down-counter at the CPU clock,
+    // loaded with UBRR0 when UBRR0L is written and reloaded with UBRR0 when it
+    // reaches zero (its tick). A frame written to an idle transmitter starts
+    // at the next tick, and TXC0 is sampled a cycle after the frame ends.
+    reg  [11:0] us_bc;
+    wire [12:0] us_start = (us_bc == 12'd0) ? {1'b0, r_ubrr} + 13'd2 : {1'b0, us_bc} + 13'd1;
+
     // bit time in clocks, data bits (5-9), parity, as set up now
     wire [16:0] us_bit_cyc = ({5'd0, r_ubrr} + 17'd1) * {12'd0, us_scale};
     wire [3:0]  us_dbits   = ({r_ucsr0b[2], ucsr0c[2:1]} == 3'd7) ? 4'd9 :
@@ -296,7 +306,13 @@ module avr_io (
     reg  [16:0] tx_bper;
     reg  [8:0]  tx_buf;         // byte waiting in the UDR0 buffer (9th bit = TXB80)
     wire        tx_busy = (tx_left != 4'd0);
-    assign uart_tx = tx_busy ? tx_sh[0] : 1'b1;
+    // With TXEN0 on (or a frame still going out) the USART owns PD1; with it
+    // off PD1 is an ordinary pin: driven by PORTD1 when DDRD1 is set, else
+    // released (the ESP's RX pull-up holds it high). The UzeNet firmware
+    // holds PD1 low this way for a break, to reset the ESP's firmware.
+    assign uart_tx = tx_busy ? tx_sh[0] :
+                     r_ucsr0b[3] ? 1'b1 :
+                     r_ddrd[1] ? r_portd[1] : 1'b1;
 
     function [12:0] tx_frame;   // start, data, parity, stop bits (stop = 1s)
         input [8:0] d;
@@ -445,9 +461,14 @@ module avr_io (
     wire [11:0] spi_hmask = (12'd2 << spi_idx) - 12'd1;   // full bit period mask
     wire        spi_bit_end = spi_busy & ((spi_el_n & spi_hmask) == 12'd0);
     wire        spi_done  = spi_busy & (spi_el_n == spi_dur);
+    // A write to SPDR in the cycle a transfer ends, or the next, still
+    // collides (WCOL) and is dropped (measured on an ATmega644 at fosc/2:
+    // back-to-back OUT SPDR needs 18 cycles write to write).
+    reg         spi_tail;
+    wire        spi_wcol  = spi_busy | spi_tail;
     wire [7:0]  spi_rx    = {spi_sh[6:0], spi_miso & spi_ish[7]};
     assign spi_xfer_start = ce & io_we & (io_addr == A_SPDR) & r_spcr[6] &
-                            ~(spi_busy & ~spi_done);
+                            ~spi_wcol;
     assign spi_xfer_tx    = io_wdata;
     assign spi_sck  = spi_busy & spi_el[{1'b0, spi_idx}];
     assign spi_mosi = spi_mosi_r;
@@ -468,9 +489,19 @@ module avr_io (
     reg [16:0] spm_cnt;
     reg        spm_act;
     reg        spm_prge;
-    reg [4:0]  spm_mode;
+    reg [5:0]  spm_mode;
     wire       spm_go   = spm_req & spmcsr[0] & ~spm_prge;
-    wire       spm_pgm  = spm_go & ((spm_mode == 5'h02) || (spm_mode == 5'h04));
+    // Fuse, lock bit and signature reads (datasheet 26.8.9, 26.8.10): for
+    // three cycles after SPMCSR gets SPMEN + BLBSET (Z = 0: low fuse, 1: lock
+    // bits, 2: extended fuse, 3: high fuse) or SPMEN + SIGRD (Z = 0, 2, 4:
+    // signature 1E 96 09; odd Z: RC calibration byte), LPM returns these
+    // instead of flash. SPM in BLBSET mode programs lock bits from r0.
+    reg        flrd;            // a BLBSET / SIGRD read window is open
+    reg  [7:0] lockb;           // lock bits (only read back)
+    assign flrd_on   = flrd;
+    assign flrd_sig  = (spm_mode == 6'h20);
+    assign flrd_lock = lockb;
+    wire       spm_pgm  = spm_go & ((spm_mode == 6'h02) || (spm_mode == 6'h04));
     wire       spm_fire = spm_act & (spm_cnt == 17'd1) & ~spm_pgm;
 
     // ------------------------------------------------------------------
@@ -517,7 +548,8 @@ module avr_io (
 
         // SPM instruction (executes before the tick of its first cycle)
         if (spm_go && !spm_pgm) begin
-            if      (spm_mode == 5'h08) spmcsr_t = spmcsr_t & 8'hE0;
+            if      (spm_mode == 6'h08) spmcsr_t = spmcsr_t & 8'hE0;
+            else if (spm_mode == 6'h20) ;                   // SIGRD: no effect
             else                        spmcsr_t = spmcsr_t & 8'hA0;
         end
         if (spm_pgm) spmcsr_t = spmcsr_t | 8'h40;
@@ -595,15 +627,17 @@ module avr_io (
             tcnt1 <= 16'd0; t1_latch <= 8'd0; t1_blk <= 1'b0; spi_clr <= 2'b00;
             ocr1a <= 16'd0; ocr1b <= 16'd0;
             event_it <= 1'b1;
-            spi_busy <= 1'b0; spi_el <= 12'd0; spi_idx <= 3'd0;
+            spi_busy <= 1'b0; spi_el <= 12'd0; spi_idx <= 3'd0; spi_tail <= 1'b0;
             spi_sh <= 8'hFF; spi_ish <= 8'hFF; spi_mosi_r <= 1'b1;
             ee_act <= 1'b0; ee_cnt <= 17'd0; ee_wrte <= 1'b0; ee_rdpend <= 1'b0;
-            spm_act <= 1'b0; spm_cnt <= 17'd0; spm_prge <= 1'b0;
+            spm_act <= 1'b0; spm_cnt <= 17'd0; spm_prge <= 1'b0; flrd <= 1'b0;
             wd_act <= 1'b1;
             wd_cnt <= wd_timeout(3'd0, wd_seed);
             if (rst) begin
-                spm_mode <= 5'd0;
+                spm_mode <= 6'd0;
                 us_cnt <= 20'd0;
+                us_bc  <= 12'd0;
+                lockb  <= 8'hFF;
             end
         end else if (ce) begin
             // defaults: post-tick values
@@ -636,6 +670,7 @@ module avr_io (
             end
 
             // ---- USART
+            us_bc <= (us_bc == 12'd0) ? r_ubrr : us_bc - 12'd1;
             if (us_act) begin
                 if (us_cnt == 20'd1) begin
                     if (!ucsr0a[5]) us_cnt <= us_frame_cyc;
@@ -644,6 +679,7 @@ module avr_io (
             end
 
             // ---- SPI
+            spi_tail <= spi_done;
             if (spi_busy) begin
                 spi_el <= spi_el_n;
                 if (spi_bit_end) begin
@@ -681,14 +717,17 @@ module avr_io (
 
             // ---- SPM
             if (spm_pgm) begin
-                fl_erase <= (spm_mode == 5'h02);
-                fl_write <= (spm_mode == 5'h04);
+                fl_erase <= (spm_mode == 6'h02);
+                fl_write <= (spm_mode == 6'h04);
                 fl_page  <= spm_z[15:8];
                 spm_prge <= 1'b1;
                 spm_act  <= 1'b1;
                 spm_cnt  <= 17'd99999;
             end else begin
-                if (spm_go && spm_mode != 5'h08 && spm_mode != 5'h10) begin
+                if (spm_go && spm_mode == 6'h08)
+                    lockb <= lockb & (spm_data[7:0] | 8'hC0);
+                if (spm_go) flrd <= 1'b0;                  // SPM ends a read window
+                if (spm_go && spm_mode != 6'h08 && spm_mode != 6'h10 && spm_mode != 6'h20) begin
                     sb_we   <= 1'b1;
                     sb_idx  <= spm_z[7:1];
                     sb_data <= spm_data;
@@ -697,6 +736,7 @@ module avr_io (
                     if (spm_cnt == 17'd1) begin
                         spm_act  <= 1'b0;
                         spm_prge <= 1'b0;
+                        flrd     <= 1'b0;
                     end else
                         spm_cnt <= spm_cnt - 17'd1;
                 end
@@ -713,7 +753,8 @@ module avr_io (
                 A_TCCR1B: r_tccr1b <= mem_wd;  A_TCCR2B: r_tccr2b <= mem_wd;
                 A_OCR2A:  r_ocr2a  <= mem_wd;  A_EEARL:  r_eearl  <= mem_wd;
                 A_EEARH:  r_eearh  <= mem_wd;  A_UCSR0B: r_ucsr0b <= mem_wd;
-                A_UBRR0L: r_ubrr0l <= mem_wd;  A_UBRR0H: r_ubrr0h <= mem_wd;
+                A_UBRR0L: begin r_ubrr0l <= mem_wd; us_bc <= {r_ubrr0h[3:0], mem_wd}; end
+                A_UBRR0H: r_ubrr0h <= mem_wd;
                 default: ;
             endcase
             if (io_we) begin
@@ -731,6 +772,7 @@ module avr_io (
                 A_OCR1BL: ocr1b <= {t1_latch, io_wdata};
                 A_SPSR:  spsr <= (spsr_t & 8'hC0) | (io_wdata & 8'h01);
                 A_SPCR:  if (!io_wdata[6]) begin               // SPI disabled: abort
+                    spi_tail   <= 1'b0;
                     spi_busy   <= 1'b0;
                     spi_mosi_r <= 1'b1;
                 end
@@ -740,7 +782,7 @@ module avr_io (
                     spsr    <= spsr_t & ~{spi_clr, 6'd0};
                     spi_clr <= 2'b00;
                     if (r_spcr[6]) begin
-                        if (spi_busy && !spi_done)
+                        if (spi_wcol)
                             spsr <= (spsr_t & ~{spi_clr, 6'd0}) | 8'h40;
                         else begin
                             spi_busy   <= 1'b1;
@@ -793,12 +835,14 @@ module avr_io (
                     reg [7:0] cv;
                     cv = (io_wdata & ~8'h40) | (spmcsr_t & 8'h40);
                     spmcsr <= cv;
+                    if (!cv[0]) flrd <= 1'b0;            // SPMEN cleared: read ends
                     if (!spmcsr_t[0] && cv[0] && !(spm_prge || spm_pgm)) begin
-                        if (cv[4:1] == 4'h0 || cv[4:1] == 4'h1 || cv[4:1] == 4'h2 ||
-                            cv[4:1] == 4'h4 || cv[4:1] == 4'h8) begin
-                            spm_mode <= cv[4:0] & 5'h1E;
+                        if (cv[5:1] == 5'h00 || cv[5:1] == 5'h01 || cv[5:1] == 5'h02 ||
+                            cv[5:1] == 5'h04 || cv[5:1] == 5'h08 || cv[5:1] == 5'h10) begin
+                            spm_mode <= cv[5:0] & 6'h3E;
                             spm_act  <= 1'b1;
                             spm_cnt  <= 17'd4;
+                            if (cv[5:1] == 5'h04 || cv[5:1] == 5'h10) flrd <= 1'b1;
                         end
                     end
                 end
@@ -810,7 +854,7 @@ module avr_io (
                         ucsr0a <= ucsr0a_t & ~8'h20;               // goes to the buffer
                     else begin
                         us_act <= 1'b1;
-                        us_cnt <= us_frame_cyc;
+                        us_cnt <= us_frame_cyc + {7'd0, us_start};
                     end
                 end
                 A_TIMSK1, A_UCSR0B: event_it <= 1'b1;   // a latched flag may become unmasked
