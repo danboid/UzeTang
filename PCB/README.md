@@ -2,7 +2,7 @@
 
 A carrier PCB that turns a Sipeed **Tang Nano 20K** into a boxed console for
 [UzeTang](https://github.com/danboid/UzeTang) and SNESTang, NESTang and several
-other UzeTang cores.
+other UzeTang cores. See the list of bitstreams below.
 
 ![UzeTang board](UzeTang-v1.1-PCB.jpg)
 
@@ -55,6 +55,7 @@ front-left corner, y towards the back.
 - [Gen Thang](https://github.com/danboid/genthang) - Mega Drive grade Blast Processing for your UzeTang
 - [SNESTang](https://github.com/danboid/snestang) - Super Nintendo core
 - [nanodeco](https://github.com/danboid/nanodeco) - UzeTang port of Jotego's Karnov, Chelnov and Wonder Planet MiSTer cores
+- [nanogng](https://github.com/danboid/nanogng) - NanoGnG is a port of Jotego's jtgng Ghosts'n Goblins MiSTer core to the UzeTang
 - [nanosys2](https://github.com/danboid/nanosys2) - Atari System 2 - Paperboy, 720, APB, Super Sprint MiSter core ports
 - [nanotecmo](https://github.com/danboid/nanotecmo) - Rygar, Silk Worm, Gemini Wing and Back Fire MiSTer core ports
 - [nanotrojan](https://github.com/danboid/nanotrojan) - Capcom's Trojan, MiSTer core port
